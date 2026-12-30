@@ -55,6 +55,15 @@ object ReportExporter {
             report.doesNotWantToDo.forEach { appendLine("• $it") }
             appendLine()
 
+            if (report.doActions.isNotEmpty() || report.dontActions.isNotEmpty()) {
+                appendLine("🎯 *प्रतिबद्धता स्कोर:* ${report.commitmentScore}%")
+                appendLine("✔️ *अब आपको क्या करना चाहिए:*")
+                report.doActions.forEach { appendLine("• $it") }
+                appendLine("✖️ *क्या बिल्कुल न करें:*")
+                report.dontActions.forEach { appendLine("• $it") }
+                appendLine()
+            }
+
             appendLine("🗣️ *बात करने का तरीका:* ${report.communication.primaryTone}")
             appendLine("स्पष्टता: ${report.communication.directness}% | शालीनता: ${report.communication.politeness}% | दृढ़ता: ${report.communication.certainty}%")
             appendLine(report.communication.speakingStyleNote)
@@ -185,14 +194,28 @@ object ReportExporter {
             y += 6f
         }
 
-        // Top dark header banner
-        canvas.drawRoundRect(margin, y, pageWidth - margin, y + 72f, 12f, 12f, headerBgPaint)
-        canvas.drawRect(margin, y + 66f, pageWidth - margin, y + 72f, accentPaint)
-        canvas.drawText("MindPulse AI — मनोविज्ञान रिपोर्ट", margin + 16f, y + 32f, titlePaint)
+        // Top dark header banner (StaticLayout ensures proper Devanagari conjunct shaping)
+        canvas.drawRoundRect(margin, y, pageWidth - margin, y + 76f, 12f, 12f, headerBgPaint)
+        canvas.drawRect(margin, y + 70f, pageWidth - margin, y + 76f, accentPaint)
+        val headerTitle = "MindPulse AI — मनोविज्ञान रिपोर्ट"
+        val headerLayout = StaticLayout.Builder.obtain(headerTitle, 0, headerTitle.length, titlePaint, contentWidth - 32)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .build()
+        canvas.save()
+        canvas.translate(margin + 16f, y + 14f)
+        headerLayout.draw(canvas)
+        canvas.restore()
         val dateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale("hi", "IN"))
             .format(Date(report.timestampMs))
-        canvas.drawText("$dateStr  |  ${report.engine.labelHi}  |  ${report.wordCount} शब्द", margin + 16f, y + 52f, subHeaderPaint)
-        y += 90f
+        val subText = "$dateStr  |  ${report.engine.labelHi}  |  ${report.wordCount} शब्द"
+        val subLayout = StaticLayout.Builder.obtain(subText, 0, subText.length, subHeaderPaint, contentWidth - 32)
+            .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+            .build()
+        canvas.save()
+        canvas.translate(margin + 16f, y + 46f)
+        subLayout.draw(canvas)
+        canvas.restore()
+        y += 94f
 
         drawWrapped("संभावित मानसिकता: ${report.mentalityArchetype}", sectionPaint, 4f)
         drawWrapped(report.mentalitySummary, bodyPaint, 6f)

@@ -77,10 +77,13 @@ fun ListenScreen(
     onToggleMultiSpeaker: (Boolean) -> Unit,
     onSelectSpeaker: (String) -> Unit,
     onToggleMic: () -> Unit,
+    onOpenVoicePopup: () -> Unit,
+    onDismissGuide: () -> Unit,
     onTranscriptChanged: (String) -> Unit,
     onClearTranscript: () -> Unit,
     onAnalyzeOffline: () -> Unit,
     onAnalyzeGemini: () -> Unit,
+    onOpenSettings: () -> Unit,
     onSampleSelected: (SampleConversation) -> Unit,
     onOpenLiveReport: () -> Unit
 ) {
@@ -154,6 +157,45 @@ fun ListenScreen(
             }
         }
 
+        if (state.showQuickStartGuide) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = AppColors.VioletSoft.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, AppColors.Violet.copy(alpha = 0.45f))
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("शुरू कैसे करें — 3 आसान कदम", style = MaterialTheme.typography.titleMedium, color = AppColors.Violet)
+                        Text(
+                            "छुपाएँ",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = AppColors.TextMuted,
+                            modifier = Modifier.clickable { onDismissGuide() }.padding(4.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text("1. नीचे माइक दबाकर किसी की बात सुनें (या चैट पेस्ट करें)।", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary)
+                    Text("2. ‘तुरंत समझें’ दबाएँ — बिना इंटरनेट मानसिकता, क्या करें और क्या न करें दिखेगा।", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary)
+                    Text("3. ‘वॉइस AI’ टैब में बोलकर कुछ भी पूछें और जवाब आवाज़ में सुनें।", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary)
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Button(
+                        onClick = { onSampleSelected(SampleConversations.items.first()) },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = AppColors.Teal, contentColor = Color(0xFF042F2E))
+                    ) {
+                        Text("▶ एक उदाहरण तुरंत चलाकर देखें", fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
         // Capture mode switch (Live Transcript vs Direct Audio Emotion AI)
@@ -204,17 +246,18 @@ fun ListenScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Language + Multi-speaker chips
-        Row(
+        // Language + Multi-speaker chips (LazyRow prevents overflow on 360dp phones)
+        LazyRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(horizontal = 2.dp)
         ) {
-            SpeechLanguage.entries.forEach { lang ->
+            items(SpeechLanguage.entries) { lang ->
                 val selected = state.selectedLanguage == lang
                 FilterChip(
                     selected = selected,
                     onClick = { onLanguageSelected(lang) },
-                    label = { Text(lang.label) },
+                    label = { Text(lang.label, maxLines = 1) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = AppColors.TealSoft,
                         selectedLabelColor = AppColors.Teal,
@@ -223,25 +266,27 @@ fun ListenScreen(
                     )
                 )
             }
-            FilterChip(
-                selected = state.multiSpeakerMode,
-                onClick = { onToggleMultiSpeaker(!state.multiSpeakerMode) },
-                leadingIcon = {
-                    Icon(
-                        imageVector = if (state.multiSpeakerMode) Icons.Rounded.Group else Icons.Rounded.Person,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp)
+            item {
+                FilterChip(
+                    selected = state.multiSpeakerMode,
+                    onClick = { onToggleMultiSpeaker(!state.multiSpeakerMode) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = if (state.multiSpeakerMode) Icons.Rounded.Group else Icons.Rounded.Person,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    label = { Text(if (state.multiSpeakerMode) "2+ वक्ता" else "1 वक्ता", maxLines = 1) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = AppColors.VioletSoft,
+                        selectedLabelColor = AppColors.Violet,
+                        selectedLeadingIconColor = AppColors.Violet,
+                        containerColor = AppColors.Surface,
+                        labelColor = AppColors.TextSecondary
                     )
-                },
-                label = { Text(if (state.multiSpeakerMode) "2+ वक्ता" else "1 वक्ता") },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = AppColors.VioletSoft,
-                    selectedLabelColor = AppColors.Violet,
-                    selectedLeadingIconColor = AppColors.Violet,
-                    containerColor = AppColors.Surface,
-                    labelColor = AppColors.TextSecondary
                 )
-            )
+            }
         }
 
         // Speaker switcher when live multi-speaker dictation is active
@@ -297,6 +342,20 @@ fun ListenScreen(
                 },
                 textAlign = TextAlign.Center
             )
+        }
+
+        if (state.captureMode == CaptureMode.LIVE_TEXT && !isActiveCapture) {
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onOpenVoicePopup,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, AppColors.SurfaceBorder),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+            ) {
+                Icon(Icons.Rounded.Mic, contentDescription = null, tint = AppColors.Sky, modifier = Modifier.size(15.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Google वॉइस पॉपअप (बैकअप माइक)", style = MaterialTheme.typography.labelSmall, color = AppColors.Sky)
+            }
         }
 
         // Live preview chip while speaking
@@ -406,6 +465,16 @@ fun ListenScreen(
                         style = MaterialTheme.typography.labelMedium,
                         color = AppColors.Coral
                     )
+                    if (state.analysisError.contains("API Key", ignoreCase = true)) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = "सेटिंग्स खोलकर Gemini Key जोड़ें →",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = AppColors.Violet,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clickable { onOpenSettings() }
+                        )
+                    }
                 }
             }
         }

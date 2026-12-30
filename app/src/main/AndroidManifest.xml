@@ -5,10 +5,13 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
-    <!-- Required on Android 11+ to discover Speech Recognition and Text-to-Speech services -->
+    <!-- Required on Android 11+ to discover Speech Recognition, Google Voice dialog, and TTS -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
         </intent>
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -16,16 +19,20 @@
     </queries>
 
     <application
+        android:name=".MindPulseApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:theme="@style/Theme.MindPulseAI"
         android:usesCleartextTraffic="false">
+
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTop"
             android:theme="@style/Theme.MindPulseAI"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -33,6 +40,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".CrashRecoveryActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:theme="@style/Theme.MindPulseAI" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

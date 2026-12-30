@@ -10,30 +10,71 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Wraps Android TextToSpeech so MindPulse AI can speak answers aloud in Hindi, Hinglish,
- * or English and notify the ViewModel when speaking finishes (enabling hands-free loops).
+ * Crash-safe, lazily-initialized Android TextToSpeech wrapper.
+ * - Never blocks or crashes MainActivity.onCreate() if the phone's TTS engine is absent or slow.
+ * - Always checks tts.speak() return code so hands-free auto-loop never hangs indefinitely.
+ * - Exposes live readiness & human-readable Hindi status for PhoneDiagnostics.
  */
 class VoiceAssistantSpeaker(
-    context: Context,
+    private val context: Context,
     private val onSpeakingStateChanged: (isSpeaking: Boolean) -> Unit,
     private val onUtteranceFinished: () -> Unit
 ) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
-    private var isReady = false
+    private var isInitializing = false
+    var isReady: Boolean = false
+        private set
+    var statusText: String = "उपयोग के समय तैयार होगा"
+        private set
+    private var initFailed = false
     private var pendingSpeak: Triple<String, SpeechLanguage, Boolean>? = null
 
-    init {
-        tts = TextToSpeech(context.applicationContext) { status ->
-            isReady = status == TextToSpeech.SUCCESS
-            if (isReady) {
-                tts?.setSpeechRate(0.98f)
-                tts?.setPitch(1.0f)
-                pendingSpeak?.let { (text, lang, autoCallback) ->
+    fun ensureInitialized() {
+        if (isReady || isInitializing || initFailed) return
+        isInitializing = true
+        statusText = "तैयार हो रहा है…"
+        runCatching {
+            tts = TextToSpeech(context.applicationContext) { status ->
+                isInitializing = false
+                if (status == TextToSpeech.SUCCESS) {
+                    isReady = true
+                    runCatching {
+                        tts?.setSpeechRate(0.98f)
+                        tts?.setPitch(1.0f)
+                        val hiCheck = tts?.isLanguageAvailable(Locale("hi", "IN")) ?: TextToSpeech.LANG_MISSING_DATA
+                        statusText = when {
+                            hiCheck >= TextToSpeech.LANG_AVAILABLE -> "तैयार (हिंदी आवाज़ उपलब्ध)"
+                            else -> "तैयार (इंग्लिश/डिफ़ॉल्ट आवाज़)"
+                        }
+                    }.onFailure {
+                        statusText = "तैयार (डिफ़ॉल्ट आवाज़)"
+                    }
+                    pendingSpeak?.let { (text, lang, autoCallback) ->
+                        pendingSpeak = null
+                        speakInternal(text, lang, autoCallback)
+                    }
+                } else {
+                    initFailed = true
+                    statusText = "TTS इंजन उपलब्ध नहीं (केवल टेक्स्ट जवाब मिलेगा)"
+                    val hadAuto = pendingSpeak?.third == true
                     pendingSpeak = null
-                    speakInternal(text, lang, autoCallback)
+                    mainHandler.post {
+                        onSpeakingStateChanged(false)
+                        if (hadAuto) onUtteranceFinished()
+                    }
                 }
+            }
+        }.onFailure {
+            isInitializing = false
+            initFailed = true
+            statusText = "TTS शुरू नहीं हो सका"
+            val hadAuto = pendingSpeak?.third == true
+            pendingSpeak = null
+            mainHandler.post {
+                onSpeakingStateChanged(false)
+                if (hadAuto) onUtteranceFinished()
             }
         }
     }
@@ -44,65 +85,94 @@ class VoiceAssistantSpeaker(
             if (triggerAutoListenAfter) mainHandler.post { onUtteranceFinished() }
             return
         }
+        if (initFailed) {
+            if (triggerAutoListenAfter) mainHandler.postDelayed({ onUtteranceFinished() }, 600L)
+            return
+        }
         if (!isReady) {
             pendingSpeak = Triple(clean, language, triggerAutoListenAfter)
+            ensureInitialized()
             return
         }
         speakInternal(clean, language, triggerAutoListenAfter)
     }
 
     private fun speakInternal(cleanText: String, language: SpeechLanguage, triggerAutoListenAfter: Boolean) {
-        val locale = when (language) {
-            SpeechLanguage.HINDI -> Locale("hi", "IN")
-            SpeechLanguage.HINGLISH -> Locale("hi", "IN")
-            SpeechLanguage.ENGLISH -> Locale("en", "US")
-        }
-        val langResult = tts?.setLanguage(locale)
-        if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
-            tts?.setLanguage(Locale("en", "IN"))
-        }
-
-        val utteranceId = if (triggerAutoListenAfter) {
-            "auto_${UUID.randomUUID()}"
-        } else {
-            "manual_${UUID.randomUUID()}"
-        }
-
-        tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-            override fun onStart(id: String?) {
-                mainHandler.post { onSpeakingStateChanged(true) }
+        val instance = tts
+        if (instance == null) {
+            mainHandler.post {
+                onSpeakingStateChanged(false)
+                if (triggerAutoListenAfter) onUtteranceFinished()
             }
+            return
+        }
 
-            override fun onDone(id: String?) {
-                mainHandler.post {
-                    onSpeakingStateChanged(false)
-                    if (id?.startsWith("auto_") == true) {
-                        onUtteranceFinished()
-                    }
+        runCatching {
+            val targetLocale = when (language) {
+                SpeechLanguage.HINDI, SpeechLanguage.HINGLISH -> Locale("hi", "IN")
+                SpeechLanguage.ENGLISH -> Locale("en", "US")
+            }
+            val langResult = instance.setLanguage(targetLocale)
+            if (langResult == TextToSpeech.LANG_MISSING_DATA || langResult == TextToSpeech.LANG_NOT_SUPPORTED) {
+                val fallbackRes = instance.setLanguage(Locale("en", "IN"))
+                if (fallbackRes == TextToSpeech.LANG_MISSING_DATA || fallbackRes == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    instance.setLanguage(Locale.getDefault())
                 }
             }
 
-            @Deprecated("Deprecated in Java")
-            override fun onError(id: String?) {
-                mainHandler.post {
-                    onSpeakingStateChanged(false)
-                    if (id?.startsWith("auto_") == true) {
-                        onUtteranceFinished()
-                    }
-                }
+            val utteranceId = if (triggerAutoListenAfter) {
+                "auto_${UUID.randomUUID()}"
+            } else {
+                "manual_${UUID.randomUUID()}"
             }
 
-            override fun onError(id: String?, errorCode: Int) {
-                mainHandler.post {
-                    onSpeakingStateChanged(false)
-                    if (id?.startsWith("auto_") == true) {
-                        onUtteranceFinished()
+            instance.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                override fun onStart(id: String?) {
+                    mainHandler.post { onSpeakingStateChanged(true) }
+                }
+
+                override fun onDone(id: String?) {
+                    mainHandler.post {
+                        onSpeakingStateChanged(false)
+                        if (id?.startsWith("auto_") == true) {
+                            onUtteranceFinished()
+                        }
                     }
                 }
-            }
-        })
 
-        tts?.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+                @Deprecated("Deprecated in Java")
+                override fun onError(id: String?) {
+                    mainHandler.post {
+                        onSpeakingStateChanged(false)
+                        if (id?.startsWith("auto_") == true) {
+                            onUtteranceFinished()
+                        }
+                    }
+                }
+
+                override fun onError(id: String?, errorCode: Int) {
+                    mainHandler.post {
+                        onSpeakingStateChanged(false)
+                        if (id?.startsWith("auto_") == true) {
+                            onUtteranceFinished()
+                        }
+                    }
+                }
+            })
+
+            val speakStatus = instance.speak(cleanText, TextToSpeech.QUEUE_FLUSH, null, utteranceId)
+            if (speakStatus == TextToSpeech.ERROR) {
+                mainHandler.post {
+                    onSpeakingStateChanged(false)
+                    if (triggerAutoListenAfter) onUtteranceFinished()
+                }
+            }
+        }.onFailure {
+            mainHandler.post {
+                onSpeakingStateChanged(false)
+                if (triggerAutoListenAfter) onUtteranceFinished()
+            }
+        }
     }
 
     fun stop() {
@@ -120,6 +190,7 @@ class VoiceAssistantSpeaker(
         }
         tts = null
         isReady = false
+        isInitializing = false
     }
 
     private fun sanitizeForSpeech(raw: String): String =

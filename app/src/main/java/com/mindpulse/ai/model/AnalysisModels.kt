@@ -80,7 +80,10 @@ data class PsychologyReport(
     val suggestedResponses: List<String>,
     val followUpQuestions: List<String> = emptyList(),
     val voiceTone: VoiceToneAnalysis? = null,
-    val speakers: List<SpeakerInsight> = emptyList()
+    val speakers: List<SpeakerInsight> = emptyList(),
+    val doActions: List<String> = emptyList(),
+    val dontActions: List<String> = emptyList(),
+    val commitmentScore: Int = 50
 )
 
 data class SampleConversation(

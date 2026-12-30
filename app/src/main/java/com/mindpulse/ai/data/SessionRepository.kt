@@ -128,6 +128,9 @@ class SessionRepository(context: Context) {
         put("unspokenCues", JSONArray(r.unspokenCues))
         put("suggestedResponses", JSONArray(r.suggestedResponses))
         put("followUpQuestions", JSONArray(r.followUpQuestions))
+        put("doActions", JSONArray(r.doActions))
+        put("dontActions", JSONArray(r.dontActions))
+        put("commitmentScore", r.commitmentScore)
     }
 
     private fun fromJson(obj: JSONObject): PsychologyReport {
@@ -208,7 +211,10 @@ class SessionRepository(context: Context) {
             suggestedResponses = obj.optList("suggestedResponses"),
             followUpQuestions = obj.optList("followUpQuestions"),
             voiceTone = voiceTone,
-            speakers = speakers
+            speakers = speakers,
+            doActions = obj.optList("doActions"),
+            dontActions = obj.optList("dontActions"),
+            commitmentScore = obj.optInt("commitmentScore", 50).coerceIn(0, 100)
         )
     }
 

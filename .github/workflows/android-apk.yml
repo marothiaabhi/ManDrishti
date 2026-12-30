@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   build:
-    name: Test & Build Debug APK
+    name: Test & Build Signed APKs
     runs-on: ubuntu-latest
 
     steps:
@@ -40,11 +40,30 @@ jobs:
           "$SDKMANAGER" "platforms;android-35" "build-tools;35.0.0" > /dev/null
           echo "sdk.dir=$SDK_DIR" > local.properties
 
-      - name: Run Unit Tests & Build Debug APK
-        run: gradle testDebugUnitTest assembleDebug --no-daemon
+      - name: Ensure debug keystore exists for signing
+        run: |
+          mkdir -p "$HOME/.android"
+          if [ ! -f "$HOME/.android/debug.keystore" ]; then
+            keytool -genkeypair -v -keystore "$HOME/.android/debug.keystore" \
+              -storepass android -alias androiddebugkey -keypass android \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
 
-      - name: Rename APK Artifact
-        run: cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MindPulseAI-debug.apk
+      - name: Run Unit + Virtual Android (Robolectric) Tests & Build APKs
+        run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon
+
+      - name: Copy Named APK Artifacts
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/MindPulseAI-debug.apk
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/MindPulseAI-release.apk
+
+      - name: Upload Release APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: MindPulseAI-release-apk
+          path: app/build/outputs/apk/release/MindPulseAI-release.apk
+          retention-days: 30
 
       - name: Upload Debug APK Artifact
         uses: actions/upload-artifact@v4
@@ -65,5 +84,7 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/debug/MindPulseAI-debug.apk
+          files: |
+            app/build/outputs/apk/release/MindPulseAI-release.apk
+            app/build/outputs/apk/debug/MindPulseAI-debug.apk
           generate_release_notes: true

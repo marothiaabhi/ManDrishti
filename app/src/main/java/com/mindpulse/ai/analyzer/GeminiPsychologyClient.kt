@@ -344,7 +344,10 @@ object GeminiPsychologyClient {
             suggestedResponses = obj.optStringList("suggested_responses"),
             followUpQuestions = obj.optStringList("follow_up_questions"),
             voiceTone = voiceTone,
-            speakers = speakers
+            speakers = speakers,
+            doActions = obj.optStringList("do_actions"),
+            dontActions = obj.optStringList("dont_actions"),
+            commitmentScore = obj.optInt("commitment_score", 55).coerceIn(0, 100)
         )
     }
 
@@ -449,12 +452,16 @@ object GeminiPsychologyClient {
             put("unspoken_cues", arrStrProp("2-4 subtle subtext cues in Hindi"))
             put("suggested_responses", arrStrProp("2-3 practical Hindi tips"))
             put("follow_up_questions", arrStrProp("2-3 smart Hindi follow-up questions"))
+            put("do_actions", arrStrProp("2-4 clear things the user SHOULD DO next in Hindi"))
+            put("dont_actions", arrStrProp("2-4 clear things the user should NOT DO in Hindi"))
+            put("commitment_score", intProp("Estimated commitment vs evasiveness from 0 to 100"))
         }
 
         val requiredList = mutableListOf(
             "confidence_note", "mentality_archetype", "mentality_summary", "current_mindset",
             "wants_to_do", "does_not_want_to_do", "emotional_signals", "communication",
-            "thinking", "speakers", "unspoken_cues", "suggested_responses", "follow_up_questions"
+            "thinking", "speakers", "unspoken_cues", "suggested_responses", "follow_up_questions",
+            "do_actions", "dont_actions", "commitment_score"
         )
         if (includeAudioFields) {
             requiredList.add("transcript")

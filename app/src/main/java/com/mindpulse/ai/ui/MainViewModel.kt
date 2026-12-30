@@ -1,9 +1,12 @@
 package com.mindpulse.ai.ui
 
+import android.app.Activity
 import android.app.Application
+import android.content.Context
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.mindpulse.ai.MindPulseApplication
 import com.mindpulse.ai.analyzer.GeminiPsychologyClient
 import com.mindpulse.ai.analyzer.OnDevicePsychologyAnalyzer
 import com.mindpulse.ai.analyzer.VoiceAssistantEngine
@@ -17,7 +20,10 @@ import com.mindpulse.ai.model.SampleConversation
 import com.mindpulse.ai.model.SpeechLanguage
 import com.mindpulse.ai.speech.AudioClipRecorder
 import com.mindpulse.ai.speech.ContinuousSpeechController
+import com.mindpulse.ai.speech.SpeechOwner
 import com.mindpulse.ai.speech.VoiceAssistantSpeaker
+import com.mindpulse.ai.util.DiagnosticItem
+import com.mindpulse.ai.util.PhoneDiagnostics
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -45,7 +51,7 @@ data class UiState(
     val isRecordingAudio: Boolean = false,
     val audioDurationSec: Int = 0,
     val rmsLevel: Float = 0f,
-    val statusMessage: String = "माइक दबाकर सुनना शुरू करें या टेक्स्ट लिखें",
+    val statusMessage: String = "माइक दबाकर सुनना शुरू करें या उदाहरण चुनें",
     val transcript: String = "",
     val partialTranscript: String = "",
     val isAnalyzing: Boolean = false,
@@ -57,6 +63,7 @@ data class UiState(
     val isTestingKey: Boolean = false,
     val speechStartTimeMs: Long? = null,
     val elapsedListeningMs: Long = 0L,
+    val showQuickStartGuide: Boolean = true,
     // Hands-free Voice AI Assistant state
     val chatMessages: List<ChatMessage> = emptyList(),
     val isAssistantListening: Boolean = false,
@@ -64,12 +71,15 @@ data class UiState(
     val isAssistantSpeaking: Boolean = false,
     val assistantPartialText: String = "",
     val handsFreeAutoLoop: Boolean = true,
-    val speakRepliesAloud: Boolean = true
+    val speakRepliesAloud: Boolean = true,
+    // One-shot fallback event to launch Android's universal Google Voice Dialog
+    val voiceDialogRequest: SpeechOwner? = null,
+    // Live phone health diagnostics
+    val diagnostics: List<DiagnosticItem> = emptyList()
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
-    private val appContext = application.applicationContext
     private val repository = SessionRepository(application)
     private val audioRecorder = AudioClipRecorder(application)
     private val initialSettings = repository.loadSettings()
@@ -83,11 +93,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             selectedLanguage = initialSettings.defaultLanguage,
             settings = initialSettings,
             history = initialHistory,
-            currentReport = initialHistory.firstOrNull()
+            currentReport = initialHistory.firstOrNull(),
+            showQuickStartGuide = initialHistory.isEmpty()
         )
     )
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    // Lazy, non-blocking, crash-safe TTS speaker
     private val speaker = VoiceAssistantSpeaker(
         context = application,
         onSpeakingStateChanged = { speaking ->
@@ -103,50 +115,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val speechController = ContinuousSpeechController(
         context = application,
-        onPartialResult = { partial ->
+        onPartialResult = { owner, partial ->
             _uiState.update { state ->
-                if (state.isAssistantListening) {
+                if (owner == SpeechOwner.ASSISTANT) {
                     state.copy(assistantPartialText = partial)
                 } else {
                     state.copy(partialTranscript = partial)
                 }
             }
         },
-        onFinalSegment = { segment ->
-            val current = _uiState.value
-            if (current.isAssistantListening || current.selectedTab == AppTab.ASSISTANT) {
+        onFinalSegment = { owner, segment ->
+            if (owner == SpeechOwner.ASSISTANT) {
                 handleSpokenAssistantQuery(segment)
             } else {
-                _uiState.update { state ->
-                    val formattedSegment = if (state.multiSpeakerMode) {
-                        "${state.activeSpeakerLabel}: $segment"
-                    } else segment
-
-                    val updated = when {
-                        state.transcript.isBlank() -> formattedSegment
-                        state.multiSpeakerMode -> "${state.transcript.trim()}\n$formattedSegment"
-                        else -> "${state.transcript.trim()} $formattedSegment"
-                    }
-
-                    val liveReport = OnDevicePsychologyAnalyzer.analyze(
-                        rawTranscript = updated,
-                        language = state.selectedLanguage.bcp47,
-                        wordsPerMinute = computeWpm(updated, state.elapsedListeningMs, state.speechStartTimeMs)
-                    )
-                    state.copy(
-                        transcript = updated,
-                        partialTranscript = "",
-                        currentReport = liveReport
-                    )
-                }
+                appendListenTranscriptSegment(segment)
             }
         },
         onRmsChanged = { level ->
             _uiState.update { it.copy(rmsLevel = level) }
         },
-        onStateChanged = { listening, msg ->
+        onStateChanged = { owner, listening, msg ->
             _uiState.update { state ->
-                if (state.isAssistantListening) {
+                if (owner == SpeechOwner.ASSISTANT) {
                     state.copy(
                         isAssistantListening = listening,
                         assistantPartialText = if (listening) state.assistantPartialText else ""
@@ -169,16 +159,43 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
+        },
+        onUnavailableFallback = { owner, _ ->
+            _uiState.update { it.copy(voiceDialogRequest = owner) }
         }
     )
 
+    fun consumeVoiceDialogRequest() {
+        _uiState.update { it.copy(voiceDialogRequest = null) }
+    }
+
+    fun dismissQuickStartGuide() {
+        _uiState.update { it.copy(showQuickStartGuide = false) }
+    }
+
+    fun refreshDiagnostics(context: Context) {
+        val items = PhoneDiagnostics.checkAll(
+            context = context,
+            ttsStatus = speaker.statusText,
+            ttsReady = speaker.isReady,
+            hasGeminiKey = _uiState.value.settings.geminiApiKey.isNotBlank()
+        )
+        _uiState.update { it.copy(diagnostics = items) }
+    }
+
+    fun clearCrashLog(context: Context) {
+        MindPulseApplication.clearLastCrash(context)
+        refreshDiagnostics(context)
+    }
+
     fun selectTab(tab: AppTab) {
-        if (tab != AppTab.ASSISTANT) {
-            if (_uiState.value.isAssistantListening) stopAssistantListening()
-            if (_uiState.value.isAssistantSpeaking) speaker.stop()
-        } else {
+        if (tab == AppTab.ASSISTANT) {
+            speaker.ensureInitialized()
             if (_uiState.value.isListening) speechController.stop()
             if (_uiState.value.isRecordingAudio) stopAudioRecording(analyzeAfter = false)
+        } else {
+            if (_uiState.value.isAssistantListening) stopAssistantListening()
+            if (_uiState.value.isAssistantSpeaking) speaker.stop()
         }
         _uiState.update { it.copy(selectedTab = tab) }
     }
@@ -209,12 +226,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startCapture() {
         val state = _uiState.value
         _uiState.update { it.copy(analysisError = null) }
-        if (state.selectedTab == AppTab.ASSISTANT) {
-            startAssistantListening()
-        } else if (state.captureMode == CaptureMode.AUDIO_TONE) {
-            startAudioRecording()
-        } else {
-            speechController.start(state.selectedLanguage)
+        when {
+            state.selectedTab == AppTab.ASSISTANT -> startAssistantListening()
+            state.captureMode == CaptureMode.AUDIO_TONE -> startAudioRecording()
+            else -> speechController.start(state.selectedLanguage, SpeechOwner.LISTEN)
         }
     }
 
@@ -228,9 +243,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun handleVoiceDialogResult(text: String, owner: SpeechOwner) {
+        val clean = text.trim()
+        if (clean.isEmpty()) return
+        if (owner == SpeechOwner.ASSISTANT) {
+            askAssistant(clean)
+        } else {
+            appendListenTranscriptSegment(clean)
+        }
+    }
+
+    private fun appendListenTranscriptSegment(segment: String) {
+        _uiState.update { state ->
+            val formattedSegment = if (state.multiSpeakerMode) {
+                "${state.activeSpeakerLabel}: $segment"
+            } else segment
+
+            val updated = when {
+                state.transcript.isBlank() -> formattedSegment
+                state.multiSpeakerMode -> "${state.transcript.trim()}\n$formattedSegment"
+                else -> "${state.transcript.trim()} $formattedSegment"
+            }
+
+            val liveReport = OnDevicePsychologyAnalyzer.analyze(
+                rawTranscript = updated,
+                language = state.selectedLanguage.bcp47,
+                wordsPerMinute = computeWpm(updated, state.elapsedListeningMs, state.speechStartTimeMs)
+            )
+            state.copy(
+                transcript = updated,
+                partialTranscript = "",
+                currentReport = liveReport,
+                showQuickStartGuide = false
+            )
+        }
+    }
+
     // --- Hands-Free Voice AI Assistant ---
 
     fun startAssistantListening() {
+        speaker.ensureInitialized()
         speaker.stop()
         if (_uiState.value.isRecordingAudio) stopAudioRecording(analyzeAfter = false)
         _uiState.update {
@@ -240,7 +292,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 assistantPartialText = ""
             )
         }
-        speechController.start(_uiState.value.selectedLanguage)
+        speechController.start(_uiState.value.selectedLanguage, SpeechOwner.ASSISTANT)
     }
 
     fun stopAssistantListening() {
@@ -265,11 +317,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun replayMessage(message: ChatMessage) {
+        speaker.ensureInitialized()
         speaker.speak(message.text, _uiState.value.selectedLanguage, triggerAutoListenAfter = false)
     }
 
     private fun handleSpokenAssistantQuery(spokenText: String) {
-        // Pause recognition while thinking/speaking so mic does not transcribe TTS output
         _uiState.update { it.copy(isAssistantListening = false, assistantPartialText = "") }
         speechController.stop()
         askAssistant(spokenText)
@@ -279,6 +331,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val cleanQ = question.trim()
         if (cleanQ.isBlank()) return
 
+        speaker.ensureInitialized()
         speaker.stop()
         val userMsg = ChatMessage(isUser = true, text = cleanQ)
         val state = _uiState.value
@@ -338,7 +391,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_uiState.value.settings.geminiApiKey.isBlank()) {
             _uiState.update {
                 it.copy(
-                    analysisError = "ऑडियो टोन AI के लिए सेटिंग्स में Gemini API Key जोड़ें (या 'लाइव सुनें' ऑफ़लाइन मोड चुनें)।"
+                    analysisError = "ऑडियो टोन AI के लिए सेटिंग्स में Gemini API Key जोड़ें — या ऊपर 'लाइव सुनें' ऑफ़लाइन मोड चुनें।"
                 )
             }
             return
@@ -409,7 +462,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
             runCatching { clip.file.delete() }
             result.onSuccess { report ->
-                _uiState.update { it.copy(transcript = report.transcript) }
+                _uiState.update { it.copy(transcript = report.transcript, showQuickStartGuide = false) }
                 lastInteractionId = null
                 saveAndShowReport(report, navigateToReport = true)
             }.onFailure { err ->
@@ -457,6 +510,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 elapsedListeningMs = 0L,
                 speechStartTimeMs = null,
                 analysisError = null,
+                showQuickStartGuide = false,
                 statusMessage = "उदाहरण लोड हो गया: ${sample.title}"
             )
         }
@@ -528,19 +582,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun shareCurrentReportText() {
+    fun shareCurrentReportText(activity: Activity) {
         val report = _uiState.value.currentReport ?: return
         runCatching {
-            ReportExporter.shareText(appContext, report)
+            ReportExporter.shareText(activity, report)
         }.onFailure {
-            Toast.makeText(appContext, "शेयर करने में त्रुटि: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, "शेयर करने में त्रुटि: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
         }
     }
 
-    fun exportCurrentReportPdf() {
+    fun exportCurrentReportPdf(activity: Activity) {
         val report = _uiState.value.currentReport ?: return
-        ReportExporter.exportAndSharePdf(appContext, report).onFailure {
-            Toast.makeText(appContext, "PDF बनाने में त्रुटि: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+        ReportExporter.exportAndSharePdf(activity, report).onFailure {
+            Toast.makeText(activity, "PDF बनाने में त्रुटि: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -557,6 +611,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 currentReport = report,
                 history = updatedHistory,
                 analysisError = errorNote,
+                showQuickStartGuide = false,
                 selectedTab = if (navigateToReport) AppTab.REPORT else it.selectedTab
             )
         }

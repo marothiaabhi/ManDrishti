@@ -82,4 +82,15 @@ class OnDevicePsychologyAnalyzerTest {
             (report.speakers[0].speakingSharePct + report.speakers[1].speakingSharePct) in 95..105
         )
     }
+
+    @Test
+    fun sarcasmAndDoDontActionsGeneratedCorrectly() {
+        val text = "ठीक है जो मर्ज़ी करो, कोई बात नहीं रहने दो, देखा जाएगा बाद में बात करेंगे।"
+        val report = OnDevicePsychologyAnalyzer.analyze(text, "hi-IN")
+
+        assertTrue("Expected non-empty doActions", report.doActions.isNotEmpty())
+        assertTrue("Expected non-empty dontActions", report.dontActions.isNotEmpty())
+        assertTrue("Expected sarcasm/deflection unspoken cue", report.unspokenCues.any { it.contains("व्यंग्य") || it.contains("टालमटोल") })
+        assertTrue("Expected low commitment score for evasive speech, got ${report.commitmentScore}", report.commitmentScore < 55)
+    }
 }

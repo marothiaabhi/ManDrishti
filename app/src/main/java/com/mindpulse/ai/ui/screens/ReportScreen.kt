@@ -217,6 +217,28 @@ fun ReportScreen(
             }
         }
 
+        // Bold Do / Don't Action Guide right near the top
+        if (report.doActions.isNotEmpty() || report.dontActions.isNotEmpty()) {
+            SectionCard(
+                title = "अब आपको क्या करें / क्या न करें (प्रतिबद्धता: ${report.commitmentScore}%)",
+                icon = Icons.Rounded.Lightbulb,
+                accentColor = AppColors.Teal,
+                containerTint = AppColors.SurfaceElevated
+            ) {
+                if (report.doActions.isNotEmpty()) {
+                    Text("क्या करें (Do's)", style = MaterialTheme.typography.labelMedium, color = AppColors.Teal, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    report.doActions.forEach { BulletRow(it, AppColors.Teal) }
+                }
+                if (report.dontActions.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text("क्या बिल्कुल न करें (Don'ts)", style = MaterialTheme.typography.labelMedium, color = AppColors.Coral, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    report.dontActions.forEach { BulletRow(it, AppColors.Coral) }
+                }
+            }
+        }
+
         // Direct Voice Tone Analysis Card (Gemini Audio AI)
         report.voiceTone?.let { vt ->
             SectionCard(

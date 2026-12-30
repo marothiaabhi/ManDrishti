@@ -2,6 +2,8 @@ package com.mindpulse.ai.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -16,10 +18,15 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
+import com.mindpulse.ai.speech.SpeechOwner
 import com.mindpulse.ai.ui.screens.AssistantScreen
 import com.mindpulse.ai.ui.screens.HistoryScreen
 import com.mindpulse.ai.ui.screens.ListenScreen
@@ -30,14 +37,30 @@ import com.mindpulse.ai.ui.theme.AppColors
 @Composable
 fun MindPulseApp(
     viewModel: MainViewModel,
-    onRequestMicAndListen: () -> Unit
+    onRequestMicAndListen: () -> Unit,
+    onLaunchVoiceDialog: (SpeechOwner) -> Unit,
+    onShareText: () -> Unit,
+    onExportPdf: () -> Unit,
+    onRefreshDiagnostics: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+
+    // Automatically launch Google Voice popup if live SpeechRecognizer is unavailable on this phone
+    LaunchedEffect(state.voiceDialogRequest) {
+        val owner = state.voiceDialogRequest ?: return@LaunchedEffect
+        viewModel.consumeVoiceDialogRequest()
+        onLaunchVoiceDialog(owner)
+    }
 
     Scaffold(
+        modifier = Modifier.imePadding(),
         containerColor = AppColors.Background,
         bottomBar = {
-            NavigationBar(containerColor = AppColors.Surface) {
+            NavigationBar(
+                modifier = Modifier.navigationBarsPadding(),
+                containerColor = AppColors.Surface
+            ) {
                 val navItems: List<Triple<AppTab, ImageVector, String>> = listOf(
                     Triple(AppTab.LISTEN, Icons.Rounded.Mic, AppTab.LISTEN.labelHi),
                     Triple(AppTab.ASSISTANT, Icons.Rounded.AutoAwesome, AppTab.ASSISTANT.labelHi),
@@ -50,7 +73,15 @@ fun MindPulseApp(
                         selected = state.selectedTab == tab,
                         onClick = { viewModel.selectTab(tab) },
                         icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label, maxLines = 1) },
+                        label = {
+                            Text(
+                                text = label,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        },
                         colors = NavigationBarItemDefaults.colors(
                             selectedIconColor = if (tab == AppTab.ASSISTANT) AppColors.Violet else AppColors.Teal,
                             selectedTextColor = if (tab == AppTab.ASSISTANT) AppColors.Violet else AppColors.Teal,
@@ -79,10 +110,13 @@ fun MindPulseApp(
                         if (state.isListening || state.isRecordingAudio) viewModel.stopCapture()
                         else onRequestMicAndListen()
                     },
+                    onOpenVoicePopup = { onLaunchVoiceDialog(SpeechOwner.LISTEN) },
+                    onDismissGuide = viewModel::dismissQuickStartGuide,
                     onTranscriptChanged = viewModel::onTranscriptEdited,
                     onClearTranscript = viewModel::clearTranscript,
                     onAnalyzeOffline = { viewModel.analyzeNow(preferGemini = false) },
                     onAnalyzeGemini = { viewModel.analyzeNow(preferGemini = true) },
+                    onOpenSettings = { viewModel.selectTab(AppTab.SETTINGS) },
                     onSampleSelected = viewModel::loadSample,
                     onOpenLiveReport = { viewModel.selectTab(AppTab.REPORT) }
                 )
@@ -96,6 +130,7 @@ fun MindPulseApp(
                             onRequestMicAndListen()
                         }
                     },
+                    onOpenVoicePopup = { onLaunchVoiceDialog(SpeechOwner.ASSISTANT) },
                     onAskText = viewModel::askAssistant,
                     onReplayMessage = viewModel::replayMessage,
                     onToggleHandsFree = viewModel::toggleHandsFreeAutoLoop,
@@ -115,8 +150,8 @@ fun MindPulseApp(
                             viewModel.selectTab(AppTab.SETTINGS)
                         }
                     },
-                    onShareText = viewModel::shareCurrentReportText,
-                    onExportPdf = viewModel::exportCurrentReportPdf,
+                    onShareText = onShareText,
+                    onExportPdf = onExportPdf,
                     onGoToListen = { viewModel.selectTab(AppTab.LISTEN) }
                 )
 
@@ -131,8 +166,14 @@ fun MindPulseApp(
                     settings = state.settings,
                     isTestingKey = state.isTestingKey,
                     keyTestStatus = state.keyTestStatus,
-                    onSaveSettings = viewModel::updateSettings,
-                    onTestApiKey = viewModel::testGeminiKey
+                    diagnostics = state.diagnostics,
+                    onSaveSettings = {
+                        viewModel.updateSettings(it)
+                        onRefreshDiagnostics()
+                    },
+                    onTestApiKey = viewModel::testGeminiKey,
+                    onRefreshDiagnostics = onRefreshDiagnostics,
+                    onClearCrashLog = { viewModel.clearCrashLog(context) }
                 )
             }
         }

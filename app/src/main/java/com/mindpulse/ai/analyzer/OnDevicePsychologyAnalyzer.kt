@@ -136,6 +136,13 @@ object OnDevicePsychologyAnalyzer {
         "previously", "used to", "last year", "last time", "already", "remember", "was", "were"
     )
 
+    private val sarcasmOrDeflectionPhrases = listOf(
+        "ठीक है जो मर्ज़ी", "हाँ हाँ पता है", "कोई बात नहीं रहने दो", "देखा जाएगा", "बाद में बात",
+        "मुझे याद नहीं", "पता नहीं यार", "छोड़ो भी", "तुम्हारी मर्ज़ी", "जो सही लगे",
+        "thik hai jo marzi", "haan haan pata", "dekha jayega", "baad mein baat", "rehne do",
+        "tumhari marzi", "whatever", "fine do whatever", "as you wish", "never mind", "forget it"
+    )
+
     private val negationRegex = Regex(
         "(^|\\s|[.,!?;:()\"'“”‘’।\\-/])(नहीं|मत|ना|nahi|nahin|mat|not|never|don't|do not|can't|cannot|won't|wouldn't|shouldn't)(\\s|$|[.,!?;:()\"'“”‘’।\\-/])",
         RegexOption.IGNORE_CASE
@@ -353,6 +360,37 @@ object OnDevicePsychologyAnalyzer {
             append(" प्रतीत होती है।")
         }
 
+        val sarcasmHits = sarcasmOrDeflectionPhrases.count { lower.contains(it) }
+        val enhancedUnspoken = unspokenCues.toMutableList()
+        if (sarcasmHits > 0) {
+            enhancedUnspoken.add(
+                0,
+                "संभावित टालमटोल या व्यंग्य संकेत: 'रहने दो / जो मर्ज़ी / देखा जाएगा' जैसे शब्द अक्सर दबी हुई नाराज़गी या सहमति की कमी दिखाते हैं।"
+            )
+        }
+
+        val commitmentScore = (52 + wants.size * 11 + certaintyHits * 9 - avoids.size * 12 - hesitationHits * 8 - sarcasmHits * 10)
+            .coerceIn(10, 96)
+
+        val doActions = buildList {
+            if (frustrationHits >= 1) add("पहले उनकी बात पूरी सुनें और उनकी भावना को स्वीकार करें")
+            if (anxietyHits >= 1 || avoids.isNotEmpty()) add("छोटे, सुरक्षित और साफ़ शर्तों वाले कदम प्रस्तावित करें")
+            if (logicalHits >= emotionalHits) add("ठोस आंकड़े, समयसीमा और फ़ायदे-नुकसान साफ़ लिखकर दें")
+            else add("सम्मान, गर्मजोशी और भरोसेमंद लहजे में संवाद करें")
+            if (sarcasmHits > 0) add("शांत आवाज़ में सीधे पूछें कि किस बात से असुविधा हो रही है")
+            if (commitmentScore >= 65) add("अगला ठोस कदम और तारीख़ अभी तय करें")
+            if (isEmpty()) add("खुले सवाल पूछें और बात का सारांश दोहराकर पुष्टि करें")
+        }.take(4)
+
+        val dontActions = buildList {
+            if (anxietyHits >= 1 || hesitationHits >= 1) add("तुरंत फ़ैसला लेने का दबाव या जल्दबाज़ी बिल्कुल न करें")
+            if (frustrationHits >= 1) add("बीच में टोकना, बहस करना या दोषारोपण न करें")
+            if (sarcasmHits > 0) add("व्यंग्य को अनदेखा करके या चिढ़कर जवाब न दें")
+            if (logicalHits > emotionalHits) add("केवल भावनात्मक वादे या बिना हिसाब की बात न कहें")
+            else add("रूखा, सख़्त या केवल आदेश वाला लहजा न अपनाएँ")
+            if (avoids.isNotEmpty()) add("उनकी साफ़ सीमा या इनकार को नज़रअंदाज़ न करें")
+        }.distinct().take(4)
+
         return PsychologyReport(
             transcript = text,
             language = language,
@@ -387,10 +425,13 @@ object OnDevicePsychologyAnalyzer {
                 riskAppetite = riskAppetite,
                 summary = thinkingSummary
             ),
-            unspokenCues = unspokenCues,
+            unspokenCues = enhancedUnspoken.take(4),
             suggestedResponses = suggestedResponses,
             followUpQuestions = followUpQuestions,
-            speakers = if (parseSpeakers) extractSpeakerInsights(text, language) else emptyList()
+            speakers = if (parseSpeakers) extractSpeakerInsights(text, language) else emptyList(),
+            doActions = doActions,
+            dontActions = dontActions,
+            commitmentScore = commitmentScore
         )
     }
 

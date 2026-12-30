@@ -74,6 +74,7 @@ import com.mindpulse.ai.ui.theme.AppColors
 fun AssistantScreen(
     state: UiState,
     onToggleVoiceOrb: () -> Unit,
+    onOpenVoicePopup: () -> Unit,
     onAskText: (String) -> Unit,
     onReplayMessage: (ChatMessage) -> Unit,
     onToggleHandsFree: (Boolean) -> Unit,
@@ -309,6 +310,15 @@ fun AssistantScreen(
                     )
                 }
             }
+            if (!state.isAssistantListening && !state.isAssistantSpeaking && !state.isAssistantThinking) {
+                IconButton(onClick = onOpenVoicePopup) {
+                    Icon(
+                        imageVector = Icons.Rounded.GraphicEq,
+                        contentDescription = "Google वॉइस पॉपअप",
+                        tint = AppColors.Sky
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
@@ -413,7 +423,7 @@ private fun ChatBubble(message: ChatMessage, onReplay: () -> Unit) {
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = "दोबारा सुनें", tint = AppColors.Sky, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("सुनें", style = MaterialTheme.typography.labelSmall, color = AppColors.Sky)
+                            Text("दोबारा सुनें", style = MaterialTheme.typography.labelSmall, color = AppColors.Sky)
                         }
                     }
                 }
