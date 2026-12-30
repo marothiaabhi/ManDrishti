@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Psychology
@@ -19,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.mindpulse.ai.ui.screens.AssistantScreen
 import com.mindpulse.ai.ui.screens.HistoryScreen
 import com.mindpulse.ai.ui.screens.ListenScreen
 import com.mindpulse.ai.ui.screens.ReportScreen
@@ -38,6 +40,7 @@ fun MindPulseApp(
             NavigationBar(containerColor = AppColors.Surface) {
                 val navItems: List<Triple<AppTab, ImageVector, String>> = listOf(
                     Triple(AppTab.LISTEN, Icons.Rounded.Mic, AppTab.LISTEN.labelHi),
+                    Triple(AppTab.ASSISTANT, Icons.Rounded.AutoAwesome, AppTab.ASSISTANT.labelHi),
                     Triple(AppTab.REPORT, Icons.Rounded.Psychology, AppTab.REPORT.labelHi),
                     Triple(AppTab.HISTORY, Icons.Rounded.History, AppTab.HISTORY.labelHi),
                     Triple(AppTab.SETTINGS, Icons.Rounded.Settings, AppTab.SETTINGS.labelHi)
@@ -47,13 +50,13 @@ fun MindPulseApp(
                         selected = state.selectedTab == tab,
                         onClick = { viewModel.selectTab(tab) },
                         icon = { Icon(icon, contentDescription = label) },
-                        label = { Text(label) },
+                        label = { Text(label, maxLines = 1) },
                         colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = AppColors.Teal,
-                            selectedTextColor = AppColors.Teal,
+                            selectedIconColor = if (tab == AppTab.ASSISTANT) AppColors.Violet else AppColors.Teal,
+                            selectedTextColor = if (tab == AppTab.ASSISTANT) AppColors.Violet else AppColors.Teal,
                             unselectedIconColor = AppColors.TextMuted,
                             unselectedTextColor = AppColors.TextMuted,
-                            indicatorColor = AppColors.TealSoft
+                            indicatorColor = if (tab == AppTab.ASSISTANT) AppColors.VioletSoft else AppColors.TealSoft
                         )
                     )
                 }
@@ -82,6 +85,22 @@ fun MindPulseApp(
                     onAnalyzeGemini = { viewModel.analyzeNow(preferGemini = true) },
                     onSampleSelected = viewModel::loadSample,
                     onOpenLiveReport = { viewModel.selectTab(AppTab.REPORT) }
+                )
+
+                AppTab.ASSISTANT -> AssistantScreen(
+                    state = state,
+                    onToggleVoiceOrb = {
+                        if (state.isAssistantListening || state.isAssistantSpeaking) {
+                            viewModel.stopCapture()
+                        } else {
+                            onRequestMicAndListen()
+                        }
+                    },
+                    onAskText = viewModel::askAssistant,
+                    onReplayMessage = viewModel::replayMessage,
+                    onToggleHandsFree = viewModel::toggleHandsFreeAutoLoop,
+                    onToggleSpeakReplies = viewModel::toggleSpeakRepliesAloud,
+                    onResetChat = viewModel::resetAssistantChat
                 )
 
                 AppTab.REPORT -> ReportScreen(

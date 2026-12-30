@@ -98,3 +98,11 @@ data class AppSettings(
     val defaultLanguage: SpeechLanguage = SpeechLanguage.HINDI,
     val showConsentBanner: Boolean = true
 )
+
+data class ChatMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val isUser: Boolean,
+    val text: String,
+    val timestampMs: Long = System.currentTimeMillis(),
+    val badge: String? = null
+)

@@ -6,15 +6,18 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.mindpulse.ai.analyzer.GeminiPsychologyClient
 import com.mindpulse.ai.analyzer.OnDevicePsychologyAnalyzer
+import com.mindpulse.ai.analyzer.VoiceAssistantEngine
 import com.mindpulse.ai.data.SessionRepository
 import com.mindpulse.ai.export.ReportExporter
 import com.mindpulse.ai.model.AppSettings
 import com.mindpulse.ai.model.CaptureMode
+import com.mindpulse.ai.model.ChatMessage
 import com.mindpulse.ai.model.PsychologyReport
 import com.mindpulse.ai.model.SampleConversation
 import com.mindpulse.ai.model.SpeechLanguage
 import com.mindpulse.ai.speech.AudioClipRecorder
 import com.mindpulse.ai.speech.ContinuousSpeechController
+import com.mindpulse.ai.speech.VoiceAssistantSpeaker
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,6 +29,7 @@ import kotlinx.coroutines.launch
 
 enum class AppTab(val labelHi: String) {
     LISTEN("सुनें"),
+    ASSISTANT("वॉइस AI"),
     REPORT("रिपोर्ट"),
     HISTORY("इतिहास"),
     SETTINGS("सेटिंग्स")
@@ -52,7 +56,15 @@ data class UiState(
     val keyTestStatus: String? = null,
     val isTestingKey: Boolean = false,
     val speechStartTimeMs: Long? = null,
-    val elapsedListeningMs: Long = 0L
+    val elapsedListeningMs: Long = 0L,
+    // Hands-free Voice AI Assistant state
+    val chatMessages: List<ChatMessage> = emptyList(),
+    val isAssistantListening: Boolean = false,
+    val isAssistantThinking: Boolean = false,
+    val isAssistantSpeaking: Boolean = false,
+    val assistantPartialText: String = "",
+    val handsFreeAutoLoop: Boolean = true,
+    val speakRepliesAloud: Boolean = true
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -64,6 +76,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val initialHistory = repository.loadHistory()
 
     private var audioMeterJob: Job? = null
+    private var lastInteractionId: String? = null
 
     private val _uiState = MutableStateFlow(
         UiState(
@@ -75,33 +88,57 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     )
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
+    private val speaker = VoiceAssistantSpeaker(
+        context = application,
+        onSpeakingStateChanged = { speaking ->
+            _uiState.update { it.copy(isAssistantSpeaking = speaking) }
+        },
+        onUtteranceFinished = {
+            val s = _uiState.value
+            if (s.handsFreeAutoLoop && s.selectedTab == AppTab.ASSISTANT && !s.isAssistantThinking) {
+                startAssistantListening()
+            }
+        }
+    )
+
     private val speechController = ContinuousSpeechController(
         context = application,
         onPartialResult = { partial ->
-            _uiState.update { it.copy(partialTranscript = partial) }
+            _uiState.update { state ->
+                if (state.isAssistantListening) {
+                    state.copy(assistantPartialText = partial)
+                } else {
+                    state.copy(partialTranscript = partial)
+                }
+            }
         },
         onFinalSegment = { segment ->
-            _uiState.update { state ->
-                val formattedSegment = if (state.multiSpeakerMode) {
-                    "${state.activeSpeakerLabel}: $segment"
-                } else segment
+            val current = _uiState.value
+            if (current.isAssistantListening || current.selectedTab == AppTab.ASSISTANT) {
+                handleSpokenAssistantQuery(segment)
+            } else {
+                _uiState.update { state ->
+                    val formattedSegment = if (state.multiSpeakerMode) {
+                        "${state.activeSpeakerLabel}: $segment"
+                    } else segment
 
-                val updated = when {
-                    state.transcript.isBlank() -> formattedSegment
-                    state.multiSpeakerMode -> "${state.transcript.trim()}\n$formattedSegment"
-                    else -> "${state.transcript.trim()} $formattedSegment"
+                    val updated = when {
+                        state.transcript.isBlank() -> formattedSegment
+                        state.multiSpeakerMode -> "${state.transcript.trim()}\n$formattedSegment"
+                        else -> "${state.transcript.trim()} $formattedSegment"
+                    }
+
+                    val liveReport = OnDevicePsychologyAnalyzer.analyze(
+                        rawTranscript = updated,
+                        language = state.selectedLanguage.bcp47,
+                        wordsPerMinute = computeWpm(updated, state.elapsedListeningMs, state.speechStartTimeMs)
+                    )
+                    state.copy(
+                        transcript = updated,
+                        partialTranscript = "",
+                        currentReport = liveReport
+                    )
                 }
-
-                val liveReport = OnDevicePsychologyAnalyzer.analyze(
-                    rawTranscript = updated,
-                    language = state.selectedLanguage.bcp47,
-                    wordsPerMinute = computeWpm(updated, state.elapsedListeningMs, state.speechStartTimeMs)
-                )
-                state.copy(
-                    transcript = updated,
-                    partialTranscript = "",
-                    currentReport = liveReport
-                )
             }
         },
         onRmsChanged = { level ->
@@ -109,26 +146,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         },
         onStateChanged = { listening, msg ->
             _uiState.update { state ->
-                val now = System.currentTimeMillis()
-                val newStart = when {
-                    listening && state.speechStartTimeMs == null -> now
-                    !listening -> null
-                    else -> state.speechStartTimeMs
+                if (state.isAssistantListening) {
+                    state.copy(
+                        isAssistantListening = listening,
+                        assistantPartialText = if (listening) state.assistantPartialText else ""
+                    )
+                } else {
+                    val now = System.currentTimeMillis()
+                    val newStart = when {
+                        listening && state.speechStartTimeMs == null -> now
+                        !listening -> null
+                        else -> state.speechStartTimeMs
+                    }
+                    val newElapsed = if (!listening && state.speechStartTimeMs != null) {
+                        state.elapsedListeningMs + (now - state.speechStartTimeMs)
+                    } else state.elapsedListeningMs
+                    state.copy(
+                        isListening = listening,
+                        statusMessage = if (state.isRecordingAudio) state.statusMessage else msg,
+                        speechStartTimeMs = newStart,
+                        elapsedListeningMs = newElapsed
+                    )
                 }
-                val newElapsed = if (!listening && state.speechStartTimeMs != null) {
-                    state.elapsedListeningMs + (now - state.speechStartTimeMs)
-                } else state.elapsedListeningMs
-                state.copy(
-                    isListening = listening,
-                    statusMessage = if (state.isRecordingAudio) state.statusMessage else msg,
-                    speechStartTimeMs = newStart,
-                    elapsedListeningMs = newElapsed
-                )
             }
         }
     )
 
     fun selectTab(tab: AppTab) {
+        if (tab != AppTab.ASSISTANT) {
+            if (_uiState.value.isAssistantListening) stopAssistantListening()
+            if (_uiState.value.isAssistantSpeaking) speaker.stop()
+        } else {
+            if (_uiState.value.isListening) speechController.stop()
+            if (_uiState.value.isRecordingAudio) stopAudioRecording(analyzeAfter = false)
+        }
         _uiState.update { it.copy(selectedTab = tab) }
     }
 
@@ -158,7 +209,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startCapture() {
         val state = _uiState.value
         _uiState.update { it.copy(analysisError = null) }
-        if (state.captureMode == CaptureMode.AUDIO_TONE) {
+        if (state.selectedTab == AppTab.ASSISTANT) {
+            startAssistantListening()
+        } else if (state.captureMode == CaptureMode.AUDIO_TONE) {
             startAudioRecording()
         } else {
             speechController.start(state.selectedLanguage)
@@ -167,12 +220,119 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun stopCapture() {
         val state = _uiState.value
-        if (state.isRecordingAudio) {
-            stopAudioRecording(analyzeAfter = true)
-        } else {
-            speechController.stop()
+        when {
+            state.isAssistantSpeaking -> speaker.stop()
+            state.isAssistantListening -> stopAssistantListening()
+            state.isRecordingAudio -> stopAudioRecording(analyzeAfter = true)
+            else -> speechController.stop()
         }
     }
+
+    // --- Hands-Free Voice AI Assistant ---
+
+    fun startAssistantListening() {
+        speaker.stop()
+        if (_uiState.value.isRecordingAudio) stopAudioRecording(analyzeAfter = false)
+        _uiState.update {
+            it.copy(
+                isListening = false,
+                isAssistantListening = true,
+                assistantPartialText = ""
+            )
+        }
+        speechController.start(_uiState.value.selectedLanguage)
+    }
+
+    fun stopAssistantListening() {
+        _uiState.update { it.copy(isAssistantListening = false, assistantPartialText = "") }
+        speechController.stop()
+    }
+
+    fun toggleHandsFreeAutoLoop(enabled: Boolean) {
+        _uiState.update { it.copy(handsFreeAutoLoop = enabled) }
+    }
+
+    fun toggleSpeakRepliesAloud(enabled: Boolean) {
+        if (!enabled) speaker.stop()
+        _uiState.update { it.copy(speakRepliesAloud = enabled) }
+    }
+
+    fun resetAssistantChat() {
+        speaker.stop()
+        stopAssistantListening()
+        lastInteractionId = null
+        _uiState.update { it.copy(chatMessages = emptyList(), isAssistantThinking = false) }
+    }
+
+    fun replayMessage(message: ChatMessage) {
+        speaker.speak(message.text, _uiState.value.selectedLanguage, triggerAutoListenAfter = false)
+    }
+
+    private fun handleSpokenAssistantQuery(spokenText: String) {
+        // Pause recognition while thinking/speaking so mic does not transcribe TTS output
+        _uiState.update { it.copy(isAssistantListening = false, assistantPartialText = "") }
+        speechController.stop()
+        askAssistant(spokenText)
+    }
+
+    fun askAssistant(question: String) {
+        val cleanQ = question.trim()
+        if (cleanQ.isBlank()) return
+
+        speaker.stop()
+        val userMsg = ChatMessage(isUser = true, text = cleanQ)
+        val state = _uiState.value
+        _uiState.update {
+            it.copy(
+                chatMessages = it.chatMessages + userMsg,
+                isAssistantThinking = true,
+                isAssistantListening = false,
+                assistantPartialText = ""
+            )
+        }
+
+        if (state.settings.geminiApiKey.isNotBlank()) {
+            viewModelScope.launch {
+                val result = VoiceAssistantEngine.askGemini(
+                    apiKey = state.settings.geminiApiKey,
+                    question = cleanQ,
+                    latestReport = state.currentReport,
+                    previousInteractionId = lastInteractionId
+                )
+                result.onSuccess { reply ->
+                    lastInteractionId = reply.interactionId ?: lastInteractionId
+                    deliverAssistantReply(reply.text, badge = "Gemini AI")
+                }.onFailure { err ->
+                    val offline = VoiceAssistantEngine.answerOffline(cleanQ, state.currentReport)
+                    val msg = "${offline.text} (ऑनलाइन AI अभी उपलब्ध नहीं: ${err.localizedMessage ?: "नेटवर्क त्रुटि"})"
+                    deliverAssistantReply(msg, badge = "ऑफ़लाइन फॉलबैक")
+                }
+            }
+        } else {
+            val offline = VoiceAssistantEngine.answerOffline(cleanQ, state.currentReport)
+            deliverAssistantReply(offline.text, badge = "ऑफ़लाइन")
+        }
+    }
+
+    private fun deliverAssistantReply(text: String, badge: String) {
+        val botMsg = ChatMessage(isUser = false, text = text, badge = badge)
+        val state = _uiState.value
+        _uiState.update {
+            it.copy(
+                chatMessages = it.chatMessages + botMsg,
+                isAssistantThinking = false
+            )
+        }
+        if (state.speakRepliesAloud) {
+            speaker.speak(
+                text = text,
+                language = state.selectedLanguage,
+                triggerAutoListenAfter = state.handsFreeAutoLoop
+            )
+        }
+    }
+
+    // --- Direct Audio Recording (Voice Tone AI) ---
 
     private fun startAudioRecording() {
         if (_uiState.value.settings.geminiApiKey.isBlank()) {
@@ -226,9 +386,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 rmsLevel = 0f,
                 statusMessage = if (analyzeAfter && clip != null) {
                     "Gemini Audio AI आवाज़ और स्वर का विश्लेषण कर रहा है…"
-                } else {
-                    "ऑडियो रिकॉर्डिंग बंद है"
-                }
+                } else "ऑडियो रिकॉर्डिंग बंद है"
             )
         }
 
@@ -252,6 +410,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             runCatching { clip.file.delete() }
             result.onSuccess { report ->
                 _uiState.update { it.copy(transcript = report.transcript) }
+                lastInteractionId = null
                 saveAndShowReport(report, navigateToReport = true)
             }.onFailure { err ->
                 _uiState.update {
@@ -336,6 +495,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     multiSpeakerHint = state.multiSpeakerMode
                 )
                 result.onSuccess { report ->
+                    lastInteractionId = null
                     saveAndShowReport(report, navigateToReport)
                 }.onFailure { err ->
                     val fallback = OnDevicePsychologyAnalyzer.analyze(
@@ -343,6 +503,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         language = state.selectedLanguage.bcp47,
                         wordsPerMinute = wpm
                     )
+                    lastInteractionId = null
                     saveAndShowReport(
                         report = fallback,
                         navigateToReport = navigateToReport,
@@ -356,6 +517,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 language = state.selectedLanguage.bcp47,
                 wordsPerMinute = wpm
             )
+            lastInteractionId = null
             saveAndShowReport(
                 report = report,
                 navigateToReport = navigateToReport,
@@ -401,6 +563,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openHistoryReport(report: PsychologyReport) {
+        lastInteractionId = null
         _uiState.update {
             it.copy(
                 currentReport = report,
@@ -468,6 +631,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
         audioMeterJob?.cancel()
         audioRecorder.release()
+        speaker.shutdown()
         speechController.destroy()
     }
 }
