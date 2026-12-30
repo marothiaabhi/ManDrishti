@@ -22,7 +22,7 @@ class MainActivity : ComponentActivity() {
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            viewModel.startListening()
+            viewModel.startCapture()
         } else {
             Toast.makeText(
                 this,
@@ -52,7 +52,7 @@ class MainActivity : ComponentActivity() {
         ) == PackageManager.PERMISSION_GRANTED
 
         if (granted) {
-            viewModel.startListening()
+            viewModel.startCapture()
         } else {
             requestMicPermission.launch(Manifest.permission.RECORD_AUDIO)
         }

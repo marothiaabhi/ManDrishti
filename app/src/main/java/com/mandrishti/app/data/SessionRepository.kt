@@ -6,8 +6,10 @@ import com.mandrishti.app.model.AppSettings
 import com.mandrishti.app.model.CommunicationMetrics
 import com.mandrishti.app.model.PsychologyReport
 import com.mandrishti.app.model.SignalScore
+import com.mandrishti.app.model.SpeakerInsight
 import com.mandrishti.app.model.SpeechLanguage
 import com.mandrishti.app.model.ThinkingProfile
+import com.mandrishti.app.model.VoiceToneAnalysis
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -59,7 +61,7 @@ class SessionRepository(context: Context) {
     fun saveHistory(reports: List<PsychologyReport>) {
         runCatching {
             val arr = JSONArray()
-            reports.take(100).forEach { arr.put(toJson(it)) }
+            reports.take(150).forEach { arr.put(toJson(it)) }
             historyFile.writeText(arr.toString(), Charsets.UTF_8)
         }
     }
@@ -101,6 +103,28 @@ class SessionRepository(context: Context) {
             put("riskAppetite", r.thinking.riskAppetite)
             put("summary", r.thinking.summary)
         })
+        r.voiceTone?.let { vt ->
+            put("voiceTone", JSONObject().apply {
+                put("vocalEnergy", vt.vocalEnergy)
+                put("speechPace", vt.speechPace)
+                put("pausePattern", vt.pausePattern)
+                put("emotionalMatch", vt.emotionalMatch)
+                put("voiceSummary", vt.voiceSummary)
+            })
+        }
+        put("speakers", JSONArray().apply {
+            r.speakers.forEach { sp ->
+                put(JSONObject().apply {
+                    put("speakerLabel", sp.speakerLabel)
+                    put("roleGuess", sp.roleGuess)
+                    put("speakingSharePct", sp.speakingSharePct)
+                    put("primaryTone", sp.primaryTone)
+                    put("mentalitySummary", sp.mentalitySummary)
+                    put("wantsToDo", JSONArray(sp.wantsToDo))
+                    put("doesNotWantToDo", JSONArray(sp.doesNotWantToDo))
+                })
+            }
+        })
         put("unspokenCues", JSONArray(r.unspokenCues))
         put("suggestedResponses", JSONArray(r.suggestedResponses))
         put("followUpQuestions", JSONArray(r.followUpQuestions))
@@ -116,6 +140,34 @@ class SessionRepository(context: Context) {
             for (i in 0 until signalsArr.length()) {
                 val s = signalsArr.optJSONObject(i) ?: continue
                 add(SignalScore(s.optString("labelHi"), s.optString("labelEn"), s.optInt("score")))
+            }
+        }
+
+        val voiceTone = obj.optJSONObject("voiceTone")?.let { vt ->
+            VoiceToneAnalysis(
+                vocalEnergy = vt.optString("vocalEnergy"),
+                speechPace = vt.optString("speechPace"),
+                pausePattern = vt.optString("pausePattern"),
+                emotionalMatch = vt.optString("emotionalMatch"),
+                voiceSummary = vt.optString("voiceSummary")
+            )
+        }
+
+        val spArr = obj.optJSONArray("speakers") ?: JSONArray()
+        val speakers = buildList {
+            for (i in 0 until spArr.length()) {
+                val sp = spArr.optJSONObject(i) ?: continue
+                add(
+                    SpeakerInsight(
+                        speakerLabel = sp.optString("speakerLabel"),
+                        roleGuess = sp.optString("roleGuess"),
+                        speakingSharePct = sp.optInt("speakingSharePct"),
+                        primaryTone = sp.optString("primaryTone"),
+                        mentalitySummary = sp.optString("mentalitySummary"),
+                        wantsToDo = sp.optList("wantsToDo"),
+                        doesNotWantToDo = sp.optList("doesNotWantToDo")
+                    )
+                )
             }
         }
 
@@ -154,7 +206,9 @@ class SessionRepository(context: Context) {
             ),
             unspokenCues = obj.optList("unspokenCues"),
             suggestedResponses = obj.optList("suggestedResponses"),
-            followUpQuestions = obj.optList("followUpQuestions")
+            followUpQuestions = obj.optList("followUpQuestions"),
+            voiceTone = voiceTone,
+            speakers = speakers
         )
     }
 

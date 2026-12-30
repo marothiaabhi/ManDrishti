@@ -31,6 +31,15 @@ object SampleConversations {
             transcript = "मैं आपसे सच में दिल से बात करना चाहता हूँ क्योंकि मुझे शांति और सम्मान चाहिए। " +
                 "पर जब आप मेरी बात अनसुनी करते हैं तो मुझे बहुत गुस्सा आता है और अकेला लगता है। " +
                 "मैं बहस करना नहीं चाहता, बस हम दोनों मिलकर एक-दूसरे पर भरोसा रखकर आगे बढ़ें।"
+        ),
+        SampleConversation(
+            id = "two_speaker_negotiation",
+            title = "दो लोगों की डील बातचीत",
+            category = "2 वक्ता • साझेदारी",
+            language = SpeechLanguage.HINGLISH,
+            isMultiSpeaker = true,
+            transcript = "वक्ता A: Hum agle hafte se yeh deal shuru karna chahte hain aur main pakka 100% ready hoon. Budget aur timeline bilkul clear rakhenge.\n" +
+                "वक्ता B: Idea accha hai lekin mujhe thoda darr lag raha hai kyunki pehle loss hua tha. Main abhi bada risk lena nahi chahta, shayad chhote trial se dekhenge."
         )
     )
 }

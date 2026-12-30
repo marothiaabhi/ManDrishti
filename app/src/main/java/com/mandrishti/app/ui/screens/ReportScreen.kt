@@ -21,20 +21,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.HelpOutline
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RecordVoiceOver
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -51,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import com.mandrishti.app.model.AnalysisEngine
 import com.mandrishti.app.model.PsychologyReport
 import com.mandrishti.app.model.SignalScore
+import com.mandrishti.app.model.SpeakerInsight
 import com.mandrishti.app.ui.theme.AppColors
 
 @Composable
@@ -60,6 +66,8 @@ fun ReportScreen(
     errorNote: String?,
     hasGeminiKey: Boolean,
     onUpgradeToGemini: () -> Unit,
+    onShareText: () -> Unit,
+    onExportPdf: () -> Unit,
     onGoToListen: () -> Unit
 ) {
     if (report == null) {
@@ -70,21 +78,12 @@ fun ReportScreen(
             contentAlignment = Alignment.Center
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(
-                    imageVector = Icons.Rounded.Psychology,
-                    contentDescription = null,
-                    tint = AppColors.Violet,
-                    modifier = Modifier.size(64.dp)
-                )
+                Icon(Icons.Rounded.Psychology, contentDescription = null, tint = AppColors.Violet, modifier = Modifier.size(64.dp))
                 Spacer(modifier = Modifier.height(14.dp))
-                Text(
-                    text = "अभी कोई रिपोर्ट नहीं है",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = AppColors.TextPrimary
-                )
+                Text("अभी कोई रिपोर्ट नहीं है", style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = "‘सुनें’ टैब में जाकर किसी की बात रिकॉर्ड करें, टेक्स्ट लिखें, या उदाहरण चुनें।",
+                    "‘सुनें’ टैब में जाकर किसी की बात रिकॉर्ड करें, टेक्स्ट लिखें, या उदाहरण चुनें।",
                     style = MaterialTheme.typography.bodyMedium,
                     color = AppColors.TextSecondary,
                     textAlign = TextAlign.Center
@@ -92,10 +91,7 @@ fun ReportScreen(
                 Spacer(modifier = Modifier.height(18.dp))
                 Button(
                     onClick = onGoToListen,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = AppColors.Teal,
-                        contentColor = Color(0xFF042F2E)
-                    ),
+                    colors = ButtonDefaults.buttonColors(containerColor = AppColors.Teal, contentColor = Color(0xFF042F2E)),
                     shape = RoundedCornerShape(14.dp)
                 ) {
                     Text("सुनें टैब पर जाएँ", fontWeight = FontWeight.Bold)
@@ -105,51 +101,77 @@ fun ReportScreen(
         return
     }
 
-    val scroll = rememberScrollState()
+    val isAi = report.engine != AnalysisEngine.ON_DEVICE
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(scroll)
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Top row badges
+        // Header + engine badge
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "मनोविज्ञान रिपोर्ट",
-                style = MaterialTheme.typography.headlineMedium,
-                color = AppColors.TextPrimary
-            )
+            Text("मनोविज्ञान रिपोर्ट", style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = if (report.engine == AnalysisEngine.GEMINI_AI) AppColors.VioletSoft else AppColors.TealSoft,
-                border = BorderStroke(
-                    1.dp,
-                    if (report.engine == AnalysisEngine.GEMINI_AI) AppColors.Violet else AppColors.Teal
-                )
+                color = if (isAi) AppColors.VioletSoft else AppColors.TealSoft,
+                border = BorderStroke(1.dp, if (isAi) AppColors.Violet else AppColors.Teal)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = if (report.engine == AnalysisEngine.GEMINI_AI) Icons.Rounded.AutoAwesome else Icons.Rounded.Psychology,
+                        imageVector = when (report.engine) {
+                            AnalysisEngine.GEMINI_AUDIO -> Icons.Rounded.GraphicEq
+                            AnalysisEngine.GEMINI_AI -> Icons.Rounded.AutoAwesome
+                            AnalysisEngine.ON_DEVICE -> Icons.Rounded.Psychology
+                        },
                         contentDescription = null,
-                        tint = if (report.engine == AnalysisEngine.GEMINI_AI) AppColors.Violet else AppColors.Teal,
+                        tint = if (isAi) AppColors.Violet else AppColors.Teal,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
-                        text = report.engine.labelHi,
+                        report.engine.labelHi,
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (report.engine == AnalysisEngine.GEMINI_AI) AppColors.Violet else AppColors.Teal
+                        color = if (isAi) AppColors.Violet else AppColors.Teal
                     )
                 }
+            }
+        }
+
+        // Export & Share Action Row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            OutlinedButton(
+                onClick = onShareText,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, AppColors.Teal.copy(alpha = 0.55f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.Teal)
+            ) {
+                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("शेयर / WhatsApp", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+            }
+            OutlinedButton(
+                onClick = onExportPdf,
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, AppColors.Amber.copy(alpha = 0.55f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = AppColors.Amber)
+            ) {
+                Icon(Icons.Rounded.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("PDF एक्सपोर्ट", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -160,12 +182,7 @@ fun ReportScreen(
                 color = AppColors.AmberSoft,
                 border = BorderStroke(1.dp, AppColors.Amber.copy(alpha = 0.4f))
             ) {
-                Text(
-                    text = errorNote,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AppColors.Amber,
-                    modifier = Modifier.padding(10.dp)
-                )
+                Text(errorNote, style = MaterialTheme.typography.labelMedium, color = AppColors.Amber, modifier = Modifier.padding(10.dp))
             }
         }
 
@@ -178,35 +195,16 @@ fun ReportScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF231942), Color(0xFF132238))
-                        )
-                    )
+                    .background(Brush.linearGradient(listOf(Color(0xFF231942), Color(0xFF132238))))
                     .padding(18.dp)
             ) {
-                Text(
-                    text = "संभावित मानसिकता (Mentality)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AppColors.Violet
-                )
+                Text("संभावित मानसिकता (Mentality)", style = MaterialTheme.typography.labelMedium, color = AppColors.Violet)
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = report.mentalityArchetype,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = AppColors.TextPrimary
-                )
+                Text(report.mentalityArchetype, style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = report.mentalitySummary,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = AppColors.TextPrimary.copy(alpha = 0.92f)
-                )
+                Text(report.mentalitySummary, style = MaterialTheme.typography.bodyLarge, color = AppColors.TextPrimary.copy(alpha = 0.92f))
                 Spacer(modifier = Modifier.height(12.dp))
-                Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = Color.Black.copy(alpha = 0.25f)
-                ) {
+                Surface(shape = RoundedCornerShape(10.dp), color = Color.Black.copy(alpha = 0.25f)) {
                     Text(
                         text = "अभी क्या सोच रहा है: ${report.currentMindset}",
                         style = MaterialTheme.typography.bodyMedium,
@@ -215,25 +213,38 @@ fun ReportScreen(
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "विश्वसनीयता: ${report.confidenceNote} • ${report.wordCount} शब्द",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = AppColors.TextSecondary
-                )
+                Text("विश्वसनीयता: ${report.confidenceNote} • ${report.wordCount} शब्द", style = MaterialTheme.typography.labelSmall, color = AppColors.TextSecondary)
             }
         }
 
-        // Upgrade to Gemini deep analysis CTA when showing offline report
+        // Direct Voice Tone Analysis Card (Gemini Audio AI)
+        report.voiceTone?.let { vt ->
+            SectionCard(
+                title = "आवाज़ व स्वर विश्लेषण (Voice Tone AI)",
+                icon = Icons.Rounded.GraphicEq,
+                accentColor = AppColors.Violet,
+                containerTint = AppColors.VioletSoft.copy(alpha = 0.5f)
+            ) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    InfoChipBox("आवाज़ की ऊर्जा", vt.vocalEnergy, AppColors.Teal, Modifier.weight(1f))
+                    InfoChipBox("बोलने की गति", vt.speechPace, AppColors.Sky, Modifier.weight(1f))
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                ProfileAttribute("विराम / हिचकिचाहट पैटर्न", vt.pausePattern)
+                ProfileAttribute("शब्द बनाम आवाज़ का भाव", vt.emotionalMatch)
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(vt.voiceSummary, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary.copy(alpha = 0.92f))
+            }
+        }
+
+        // Upgrade CTA for offline report
         if (report.engine == AnalysisEngine.ON_DEVICE) {
             Button(
                 onClick = onUpgradeToGemini,
                 enabled = !isAnalyzing,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = AppColors.VioletSoft,
-                    contentColor = AppColors.Violet
-                ),
+                colors = ButtonDefaults.buttonColors(containerColor = AppColors.VioletSoft, contentColor = AppColors.Violet),
                 border = BorderStroke(1.dp, AppColors.Violet.copy(alpha = 0.5f))
             ) {
                 if (isAnalyzing) {
@@ -243,10 +254,25 @@ fun ReportScreen(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (hasGeminiKey) "Gemini AI से और गहरा विश्लेषण करें" else "सेटिंग्स में Gemini Key जोड़ें (AI डीप विश्लेषण)",
+                    if (hasGeminiKey) "Gemini AI से और गहरा विश्लेषण करें" else "सेटिंग्स में Gemini Key जोड़ें (AI डीप विश्लेषण)",
                     style = MaterialTheme.typography.labelMedium,
                     color = AppColors.Violet
                 )
+            }
+        }
+
+        // Multi-Speaker Breakdown Cards
+        if (report.speakers.isNotEmpty()) {
+            SectionCard(
+                title = "वक्ता-वार विश्लेषण (${report.speakers.size} वक्ता)",
+                icon = Icons.Rounded.Group,
+                accentColor = AppColors.Violet
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    report.speakers.forEach { sp ->
+                        SpeakerCard(sp)
+                    }
+                }
             }
         }
 
@@ -257,9 +283,7 @@ fun ReportScreen(
             accentColor = AppColors.Teal,
             containerTint = AppColors.TealSoft.copy(alpha = 0.45f)
         ) {
-            report.wantsToDo.forEach { item ->
-                BulletRow(text = item, dotColor = AppColors.Teal)
-            }
+            report.wantsToDo.forEach { BulletRow(it, AppColors.Teal) }
         }
 
         SectionCard(
@@ -268,112 +292,63 @@ fun ReportScreen(
             accentColor = AppColors.Coral,
             containerTint = AppColors.CoralSoft.copy(alpha = 0.45f)
         ) {
-            report.doesNotWantToDo.forEach { item ->
-                BulletRow(text = item, dotColor = AppColors.Coral)
-            }
+            report.doesNotWantToDo.forEach { BulletRow(it, AppColors.Coral) }
         }
 
         // Emotional Signals
         if (report.emotionalSignals.isNotEmpty()) {
-            SectionCard(
-                title = "भावनात्मक संकेत (Emotional Signals)",
-                icon = Icons.Rounded.Forum,
-                accentColor = AppColors.Sky
-            ) {
+            SectionCard(title = "भावनात्मक संकेत (Emotional Signals)", icon = Icons.Rounded.Forum, accentColor = AppColors.Sky) {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    report.emotionalSignals.forEach { sig ->
-                        SignalBar(signal = sig)
-                    }
+                    report.emotionalSignals.forEach { SignalBar(it) }
                 }
             }
         }
 
         // Communication style
-        SectionCard(
-            title = "बात करने का तरीका (Communication Style)",
-            icon = Icons.Rounded.RecordVoiceOver,
-            accentColor = AppColors.Sky
-        ) {
-            Text(
-                text = "टोन: ${report.communication.primaryTone}",
-                style = MaterialTheme.typography.titleMedium,
-                color = AppColors.Sky
-            )
+        SectionCard(title = "बात करने का तरीका (Communication Style)", icon = Icons.Rounded.RecordVoiceOver, accentColor = AppColors.Sky) {
+            Text("टोन: ${report.communication.primaryTone}", style = MaterialTheme.typography.titleMedium, color = AppColors.Sky)
             Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = report.communication.speakingStyleNote,
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppColors.TextPrimary.copy(alpha = 0.9f)
-            )
+            Text(report.communication.speakingStyleNote, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary.copy(alpha = 0.9f))
             Spacer(modifier = Modifier.height(12.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                MetricPill(label = "स्पष्टवादिता", value = "${report.communication.directness}%", color = AppColors.Teal, modifier = Modifier.weight(1f))
-                MetricPill(label = "शालीनता", value = "${report.communication.politeness}%", color = AppColors.Sky, modifier = Modifier.weight(1f))
-                MetricPill(label = "दृढ़ता", value = "${report.communication.certainty}%", color = AppColors.Violet, modifier = Modifier.weight(1f))
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricPill("स्पष्टवादिता", "${report.communication.directness}%", AppColors.Teal, Modifier.weight(1f))
+                MetricPill("शालीनता", "${report.communication.politeness}%", AppColors.Sky, Modifier.weight(1f))
+                MetricPill("दृढ़ता", "${report.communication.certainty}%", AppColors.Violet, Modifier.weight(1f))
             }
         }
 
         // Thinking profile
-        SectionCard(
-            title = "सोचने का तरीका (Thinking Style)",
-            icon = Icons.Rounded.Psychology,
-            accentColor = AppColors.Amber
-        ) {
+        SectionCard(title = "सोचने का तरीका (Thinking Style)", icon = Icons.Rounded.Psychology, accentColor = AppColors.Amber) {
             ProfileAttribute("तर्क बनाम भावना", report.thinking.logicalVsEmotional)
             ProfileAttribute("समय का झुकाव", report.thinking.focusOrientation)
             ProfileAttribute("दृष्टिकोण केंद्र", report.thinking.selfVsOtherFocus)
             ProfileAttribute("जोखिम रवैया", report.thinking.riskAppetite)
             Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = report.thinking.summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = AppColors.TextSecondary
-            )
+            Text(report.thinking.summary, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary)
         }
 
-        // Unspoken cues
         if (report.unspokenCues.isNotEmpty()) {
-            SectionCard(
-                title = "अनकहे संकेत (Subtext / Between the Lines)",
-                icon = Icons.Rounded.Visibility,
-                accentColor = AppColors.Violet
-            ) {
-                report.unspokenCues.forEach { cue ->
-                    BulletRow(text = cue, dotColor = AppColors.Violet)
-                }
+            SectionCard(title = "अनकहे संकेत (Subtext / Between the Lines)", icon = Icons.Rounded.Visibility, accentColor = AppColors.Violet) {
+                report.unspokenCues.forEach { BulletRow(it, AppColors.Violet) }
             }
         }
 
-        // Suggested responses
         if (report.suggestedResponses.isNotEmpty()) {
-            SectionCard(
-                title = "जवाब कैसे दें (Actionable Tips)",
-                icon = Icons.Rounded.Lightbulb,
-                accentColor = AppColors.Amber
-            ) {
-                report.suggestedResponses.forEach { tip ->
-                    BulletRow(text = tip, dotColor = AppColors.Amber)
-                }
+            SectionCard(title = "जवाब कैसे दें (Actionable Tips)", icon = Icons.Rounded.Lightbulb, accentColor = AppColors.Amber) {
+                report.suggestedResponses.forEach { BulletRow(it, AppColors.Amber) }
             }
         }
 
-        // Follow-up questions
         if (report.followUpQuestions.isNotEmpty()) {
             SectionCard(
                 title = "पूछने लायक स्मार्ट सवाल",
-                icon = Icons.Rounded.HelpOutline,
+                icon = Icons.AutoMirrored.Rounded.HelpOutline,
                 accentColor = AppColors.Teal
             ) {
-                report.followUpQuestions.forEach { q ->
-                    BulletRow(text = q, dotColor = AppColors.Teal)
-                }
+                report.followUpQuestions.forEach { BulletRow(it, AppColors.Teal) }
             }
         }
 
-        // Source transcript collapsible-style card
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(14.dp),
@@ -381,23 +356,14 @@ fun ReportScreen(
             border = BorderStroke(1.dp, AppColors.SurfaceBorder)
         ) {
             Column(modifier = Modifier.padding(14.dp)) {
-                Text(
-                    text = "विश्लेषित बातचीत",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = AppColors.TextMuted
-                )
+                Text("विश्लेषित बातचीत", style = MaterialTheme.typography.labelMedium, color = AppColors.TextMuted)
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "“${report.transcript}”",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppColors.TextSecondary
-                )
+                Text("“${report.transcript}”", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary)
             }
         }
 
-        // Honest disclaimer
         Text(
-            text = "नोट: यह विश्लेषण केवल कही गई बातों के भाषाई पैटर्न पर आधारित संभावित संकेत देता है। इसे किसी व्यक्ति के मन का 100% निश्चित प्रमाण न मानें।",
+            "नोट: यह विश्लेषण केवल कही गई बातों और स्वर संकेतों पर आधारित संभावित अनुमान है। इसे किसी व्यक्ति के मन का 100% निश्चित प्रमाण न मानें।",
             style = MaterialTheme.typography.labelSmall,
             color = AppColors.TextMuted,
             textAlign = TextAlign.Center,
@@ -405,8 +371,55 @@ fun ReportScreen(
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
         )
-
         Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun SpeakerCard(sp: SpeakerInsight) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = AppColors.Background,
+        border = BorderStroke(1.dp, AppColors.Violet.copy(alpha = 0.35f))
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(sp.speakerLabel, style = MaterialTheme.typography.titleMedium, color = AppColors.Violet, fontWeight = FontWeight.Bold)
+                Text("${sp.speakingSharePct}% समय • ${sp.roleGuess}", style = MaterialTheme.typography.labelSmall, color = AppColors.TextSecondary)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+            Text("टोन: ${sp.primaryTone}", style = MaterialTheme.typography.labelMedium, color = AppColors.Sky)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(sp.mentalitySummary, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary.copy(alpha = 0.9f))
+            if (sp.wantsToDo.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("चाहते हैं: ${sp.wantsToDo.first()}", style = MaterialTheme.typography.labelSmall, color = AppColors.Teal)
+            }
+            if (sp.doesNotWantToDo.isNotEmpty()) {
+                Text("बचते हैं: ${sp.doesNotWantToDo.first()}", style = MaterialTheme.typography.labelSmall, color = AppColors.Coral)
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoChipBox(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = AppColors.Background,
+        border = BorderStroke(1.dp, color.copy(alpha = 0.3f))
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = AppColors.TextMuted)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = color, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
 
@@ -426,18 +439,9 @@ private fun SectionCard(
     ) {
         Column(modifier = Modifier.padding(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(18.dp)
-                )
+                Icon(icon, contentDescription = null, tint = accentColor, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = AppColors.TextPrimary
-                )
+                Text(title, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
             }
             Spacer(modifier = Modifier.height(10.dp))
             content()
@@ -461,11 +465,7 @@ private fun BulletRow(text: String, dotColor: Color) {
                 .background(dotColor)
         )
         Spacer(modifier = Modifier.width(10.dp))
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = AppColors.TextPrimary.copy(alpha = 0.92f)
-        )
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary.copy(alpha = 0.92f))
     }
 }
 
@@ -482,23 +482,10 @@ private fun SignalBar(signal: SignalScore) {
         animationSpec = tween(550),
         label = "signal_${signal.labelEn}"
     )
-
     Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "${signal.labelHi} (${signal.labelEn})",
-                style = MaterialTheme.typography.labelMedium,
-                color = AppColors.TextPrimary
-            )
-            Text(
-                text = "${signal.score}%",
-                style = MaterialTheme.typography.labelMedium,
-                color = barColor,
-                fontWeight = FontWeight.Bold
-            )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("${signal.labelHi} (${signal.labelEn})", style = MaterialTheme.typography.labelMedium, color = AppColors.TextPrimary)
+            Text("${signal.score}%", style = MaterialTheme.typography.labelMedium, color = barColor, fontWeight = FontWeight.Bold)
         }
         Spacer(modifier = Modifier.height(4.dp))
         Box(
@@ -520,33 +507,16 @@ private fun SignalBar(signal: SignalScore) {
 }
 
 @Composable
-private fun MetricPill(
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier
-) {
+private fun MetricPill(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(12.dp),
         color = AppColors.Background,
         border = BorderStroke(1.dp, color.copy(alpha = 0.3f))
     ) {
-        Column(
-            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                color = color,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelSmall,
-                color = AppColors.TextSecondary
-            )
+        Column(modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(value, style = MaterialTheme.typography.titleLarge, color = color, fontWeight = FontWeight.Bold)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = AppColors.TextSecondary)
         }
     }
 }
@@ -554,7 +524,7 @@ private fun MetricPill(
 @Composable
 private fun ProfileAttribute(label: String, value: String) {
     Column(modifier = Modifier.padding(vertical = 4.dp)) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = AppColors.TextMuted)
-        Text(text = value, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary, fontWeight = FontWeight.Medium)
+        Text(label, style = MaterialTheme.typography.labelSmall, color = AppColors.TextMuted)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary, fontWeight = FontWeight.Medium)
     }
 }

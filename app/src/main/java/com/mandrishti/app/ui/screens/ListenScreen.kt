@@ -32,8 +32,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
@@ -61,6 +63,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.mandrishti.app.analyzer.SampleConversations
+import com.mandrishti.app.model.CaptureMode
 import com.mandrishti.app.model.SampleConversation
 import com.mandrishti.app.model.SpeechLanguage
 import com.mandrishti.app.ui.UiState
@@ -70,6 +73,9 @@ import com.mandrishti.app.ui.theme.AppColors
 fun ListenScreen(
     state: UiState,
     onLanguageSelected: (SpeechLanguage) -> Unit,
+    onCaptureModeSelected: (CaptureMode) -> Unit,
+    onToggleMultiSpeaker: (Boolean) -> Unit,
+    onSelectSpeaker: (String) -> Unit,
     onToggleMic: () -> Unit,
     onTranscriptChanged: (String) -> Unit,
     onClearTranscript: () -> Unit,
@@ -80,6 +86,7 @@ fun ListenScreen(
 ) {
     val scrollState = rememberScrollState()
     val hasText = state.transcript.isNotBlank() || state.partialTranscript.isNotBlank()
+    val isActiveCapture = state.isListening || state.isRecordingAudio
 
     Column(
         modifier = Modifier
@@ -101,7 +108,7 @@ fun ListenScreen(
                     color = AppColors.TextPrimary
                 )
                 Text(
-                    text = "आवाज़ सुनकर सोच, इरादा और मानसिकता समझें",
+                    text = "आवाज़ और शब्दों से सोच, इरादा व मानसिकता समझें",
                     style = MaterialTheme.typography.bodyMedium,
                     color = AppColors.TextSecondary
                 )
@@ -125,7 +132,7 @@ fun ListenScreen(
         }
 
         if (state.settings.showConsentBanner) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -133,18 +140,13 @@ fun ListenScreen(
                 border = BorderStroke(1.dp, AppColors.Amber.copy(alpha = 0.35f))
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Info,
-                        contentDescription = null,
-                        tint = AppColors.Amber,
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Icon(Icons.Rounded.Info, contentDescription = null, tint = AppColors.Amber, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "सामने वाले की जानकारी और सहमति से ही बातचीत सुनें। यह ऐप भाषाई संकेतों से अनुमान लगाता है।",
+                        text = "सामने वाले की जानकारी और सहमति से ही बातचीत सुनें। यह ऐप भाषाई/स्वर संकेतों से अनुमान लगाता है।",
                         style = MaterialTheme.typography.labelMedium,
                         color = AppColors.TextPrimary.copy(alpha = 0.9f)
                     )
@@ -152,12 +154,60 @@ fun ListenScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
-        // Language selector
+        // Capture mode switch (Live Transcript vs Direct Audio Emotion AI)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            color = AppColors.Surface,
+            border = BorderStroke(1.dp, AppColors.SurfaceBorder)
+        ) {
+            Row(
+                modifier = Modifier.padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                CaptureMode.entries.forEach { mode ->
+                    val selected = state.captureMode == mode
+                    val bg = if (selected) {
+                        if (mode == CaptureMode.AUDIO_TONE) AppColors.VioletSoft else AppColors.TealSoft
+                    } else Color.Transparent
+                    val fg = if (selected) {
+                        if (mode == CaptureMode.AUDIO_TONE) AppColors.Violet else AppColors.Teal
+                    } else AppColors.TextSecondary
+
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onCaptureModeSelected(mode) },
+                        shape = RoundedCornerShape(10.dp),
+                        color = bg
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(vertical = 9.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = if (mode == CaptureMode.AUDIO_TONE) Icons.Rounded.GraphicEq else Icons.Rounded.Mic,
+                                contentDescription = null,
+                                tint = fg,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(mode.labelHi, style = MaterialTheme.typography.labelMedium, color = fg, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Language + Multi-speaker chips
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
         ) {
             SpeechLanguage.entries.forEach { lang ->
                 val selected = state.selectedLanguage == lang
@@ -170,49 +220,88 @@ fun ListenScreen(
                         selectedLabelColor = AppColors.Teal,
                         containerColor = AppColors.Surface,
                         labelColor = AppColors.TextSecondary
-                    ),
-                    border = FilterChipDefaults.filterChipBorder(
-                        enabled = true,
-                        selected = selected,
-                        borderColor = AppColors.SurfaceBorder,
-                        selectedBorderColor = AppColors.Teal
                     )
                 )
             }
+            FilterChip(
+                selected = state.multiSpeakerMode,
+                onClick = { onToggleMultiSpeaker(!state.multiSpeakerMode) },
+                leadingIcon = {
+                    Icon(
+                        imageVector = if (state.multiSpeakerMode) Icons.Rounded.Group else Icons.Rounded.Person,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                },
+                label = { Text(if (state.multiSpeakerMode) "2+ वक्ता" else "1 वक्ता") },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = AppColors.VioletSoft,
+                    selectedLabelColor = AppColors.Violet,
+                    selectedLeadingIconColor = AppColors.Violet,
+                    containerColor = AppColors.Surface,
+                    labelColor = AppColors.TextSecondary
+                )
+            )
         }
 
-        Spacer(modifier = Modifier.height(18.dp))
+        // Speaker switcher when live multi-speaker dictation is active
+        if (state.multiSpeakerMode && state.captureMode == CaptureMode.LIVE_TEXT) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("अभी बोल रहे:", style = MaterialTheme.typography.labelSmall, color = AppColors.TextMuted)
+                listOf("वक्ता A", "वक्ता B").forEach { sp ->
+                    val sel = state.activeSpeakerLabel == sp
+                    FilterChip(
+                        selected = sel,
+                        onClick = { onSelectSpeaker(sp) },
+                        label = { Text(sp) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = AppColors.VioletSoft,
+                            selectedLabelColor = AppColors.Violet
+                        )
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
 
         // Animated Mic Orb
         PulsingMicButton(
-            isListening = state.isListening,
+            isActive = isActiveCapture,
+            isAudioToneMode = state.captureMode == CaptureMode.AUDIO_TONE,
             rmsLevel = state.rmsLevel,
             onClick = onToggleMic
         )
 
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (state.isListening) {
-                Icon(
-                    imageVector = Icons.Rounded.GraphicEq,
-                    contentDescription = null,
-                    tint = AppColors.Coral,
-                    modifier = Modifier.size(18.dp)
-                )
+            if (isActiveCapture || state.isAnalyzing) {
+                if (state.isAnalyzing) {
+                    CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = AppColors.Violet)
+                } else {
+                    Icon(Icons.Rounded.GraphicEq, contentDescription = null, tint = AppColors.Coral, modifier = Modifier.size(18.dp))
+                }
                 Spacer(modifier = Modifier.width(6.dp))
             }
             Text(
                 text = state.statusMessage,
                 style = MaterialTheme.typography.bodyMedium,
-                color = if (state.isListening) AppColors.Coral else AppColors.TextSecondary,
+                color = when {
+                    isActiveCapture -> AppColors.Coral
+                    state.isAnalyzing -> AppColors.Violet
+                    else -> AppColors.TextSecondary
+                },
                 textAlign = TextAlign.Center
             )
         }
 
         // Live preview chip while speaking
         if (state.isListening && state.currentReport != null && state.transcript.isNotBlank()) {
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(10.dp))
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -238,16 +327,12 @@ fun ListenScreen(
                             color = AppColors.TextSecondary
                         )
                     }
-                    Text(
-                        text = "देखें →",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AppColors.Teal
-                    )
+                    Text("देखें →", style = MaterialTheme.typography.labelMedium, color = AppColors.Teal)
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(14.dp))
 
         // Transcript input / live display card
         Surface(
@@ -268,15 +353,8 @@ fun ListenScreen(
                         color = AppColors.TextPrimary
                     )
                     if (hasText) {
-                        IconButton(
-                            onClick = onClearTranscript,
-                            modifier = Modifier.size(32.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteSweep,
-                                contentDescription = "साफ़ करें",
-                                tint = AppColors.TextMuted
-                            )
+                        IconButton(onClick = onClearTranscript, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Rounded.DeleteSweep, contentDescription = "साफ़ करें", tint = AppColors.TextMuted)
                         }
                     }
                 }
@@ -288,10 +366,14 @@ fun ListenScreen(
                     onValueChange = onTranscriptChanged,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp),
+                        .height(132.dp),
                     placeholder = {
                         Text(
-                            text = "ऊपर माइक दबाएँ ताकि व्यक्ति की बात अपने आप यहाँ लिखी जाए — या किसी चैट/बातचीत को यहाँ पेस्ट करें…",
+                            text = if (state.captureMode == CaptureMode.AUDIO_TONE) {
+                                "ऑडियो टोन AI मोड में रिकॉर्डिंग बंद होते ही Gemini पूरा ट्रांसक्रिप्ट और आवाज़ विश्लेषण तैयार कर देगा…"
+                            } else {
+                                "ऊपर माइक दबाएँ ताकि बात अपने आप लिखी जाए — या किसी चैट को यहाँ पेस्ट करें (2 वक्ता के लिए 'वक्ता A:' / 'वक्ता B:' लिख सकते हैं)…"
+                            },
                             style = MaterialTheme.typography.bodyMedium,
                             color = AppColors.TextMuted
                         )
@@ -328,7 +410,7 @@ fun ListenScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         // Action Buttons
         Row(
@@ -340,7 +422,7 @@ fun ListenScreen(
                 enabled = hasText && !state.isAnalyzing,
                 modifier = Modifier
                     .weight(1f)
-                    .height(50.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(14.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = AppColors.Teal,
@@ -359,23 +441,16 @@ fun ListenScreen(
                 enabled = hasText && !state.isAnalyzing,
                 modifier = Modifier
                     .weight(1f)
-                    .height(50.dp),
+                    .height(48.dp),
                 shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(
-                    1.dp,
-                    if (hasText && !state.isAnalyzing) AppColors.Violet else AppColors.SurfaceBorder
-                ),
+                border = BorderStroke(1.dp, if (hasText && !state.isAnalyzing) AppColors.Violet else AppColors.SurfaceBorder),
                 colors = ButtonDefaults.outlinedButtonColors(
                     contentColor = AppColors.Violet,
                     disabledContentColor = AppColors.TextMuted
                 )
             ) {
                 if (state.isAnalyzing) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.size(18.dp),
-                        color = AppColors.Violet,
-                        strokeWidth = 2.dp
-                    )
+                    CircularProgressIndicator(modifier = Modifier.size(16.dp), color = AppColors.Violet, strokeWidth = 2.dp)
                 } else {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
                 }
@@ -384,13 +459,9 @@ fun ListenScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(18.dp))
 
-        // Sample conversations for 1-tap demo
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 text = "उदाहरण बातचीत से आज़माएँ",
                 style = MaterialTheme.typography.titleMedium,
@@ -407,24 +478,23 @@ fun ListenScreen(
             items(SampleConversations.items, key = { it.id }) { sample ->
                 Surface(
                     modifier = Modifier
-                        .width(210.dp)
+                        .width(215.dp)
                         .clickable { onSampleSelected(sample) },
                     shape = RoundedCornerShape(14.dp),
                     color = AppColors.SurfaceElevated,
-                    border = BorderStroke(1.dp, AppColors.SurfaceBorder)
+                    border = BorderStroke(
+                        1.dp,
+                        if (sample.isMultiSpeaker) AppColors.Violet.copy(alpha = 0.45f) else AppColors.SurfaceBorder
+                    )
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
                         Text(
                             text = sample.category,
                             style = MaterialTheme.typography.labelSmall,
-                            color = AppColors.Teal
+                            color = if (sample.isMultiSpeaker) AppColors.Violet else AppColors.Teal
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = sample.title,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = AppColors.TextPrimary
-                        )
+                        Text(text = sample.title, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = sample.transcript,
@@ -437,13 +507,14 @@ fun ListenScreen(
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(22.dp))
     }
 }
 
 @Composable
 private fun PulsingMicButton(
-    isListening: Boolean,
+    isActive: Boolean,
+    isAudioToneMode: Boolean,
     rmsLevel: Float,
     onClick: () -> Unit
 ) {
@@ -458,45 +529,40 @@ private fun PulsingMicButton(
         label = "idleScale"
     )
 
-    val outerScale = if (isListening) 1.08f + (rmsLevel * 0.28f) else idlePulse
-    val midScale = if (isListening) 1.04f + (rmsLevel * 0.16f) else 1f
+    val outerScale = if (isActive) 1.08f + (rmsLevel * 0.28f) else idlePulse
+    val midScale = if (isActive) 1.04f + (rmsLevel * 0.16f) else 1f
     val buttonColor by animateColorAsState(
-        targetValue = if (isListening) AppColors.Coral else AppColors.Teal,
+        targetValue = when {
+            isActive -> AppColors.Coral
+            isAudioToneMode -> AppColors.Violet
+            else -> AppColors.Teal
+        },
         animationSpec = tween(250),
         label = "micColor"
     )
 
-    Box(
-        modifier = Modifier.size(164.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        // Outer glow ring
+    Box(modifier = Modifier.size(152.dp), contentAlignment = Alignment.Center) {
         Box(
             modifier = Modifier
-                .size(144.dp)
+                .size(136.dp)
                 .scale(outerScale)
                 .clip(CircleShape)
                 .background(
                     Brush.radialGradient(
-                        listOf(
-                            buttonColor.copy(alpha = if (isListening) 0.35f else 0.18f),
-                            Color.Transparent
-                        )
+                        listOf(buttonColor.copy(alpha = if (isActive) 0.35f else 0.18f), Color.Transparent)
                     )
                 )
         )
-        // Middle ring
         Box(
             modifier = Modifier
-                .size(116.dp)
+                .size(108.dp)
                 .scale(midScale)
                 .clip(CircleShape)
                 .background(buttonColor.copy(alpha = 0.18f))
         )
-        // Main button
         Surface(
             modifier = Modifier
-                .size(92.dp)
+                .size(86.dp)
                 .clip(CircleShape)
                 .clickable(onClick = onClick),
             shape = CircleShape,
@@ -505,10 +571,14 @@ private fun PulsingMicButton(
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
-                    imageVector = if (isListening) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                    contentDescription = if (isListening) "रोकें" else "सुनना शुरू करें",
+                    imageVector = when {
+                        isActive -> Icons.Rounded.Stop
+                        isAudioToneMode -> Icons.Rounded.GraphicEq
+                        else -> Icons.Rounded.Mic
+                    },
+                    contentDescription = if (isActive) "रोकें" else "सुनना शुरू करें",
                     tint = Color(0xFF0B0F17),
-                    modifier = Modifier.size(40.dp)
+                    modifier = Modifier.size(38.dp)
                 )
             }
         }

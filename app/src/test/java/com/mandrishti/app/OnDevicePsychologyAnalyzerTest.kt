@@ -68,4 +68,18 @@ class OnDevicePsychologyAnalyzerTest {
         assertEquals(180, report.communication.wordsPerMinute)
         assertTrue(report.communication.speakingStyleNote.contains("180"))
     }
+
+    @Test
+    fun multiSpeakerSampleParsesTwoDistinctSpeakers() {
+        val sample = SampleConversations.items.first { it.id == "two_speaker_negotiation" }
+        val report = OnDevicePsychologyAnalyzer.analyze(sample.transcript, sample.language.bcp47)
+
+        assertEquals("Expected 2 parsed speakers", 2, report.speakers.size)
+        assertEquals("वक्ता A", report.speakers[0].speakerLabel)
+        assertEquals("वक्ता B", report.speakers[1].speakerLabel)
+        assertTrue(
+            "Expected speaker A share + speaker B share around 100%",
+            (report.speakers[0].speakingSharePct + report.speakers[1].speakingSharePct) in 95..105
+        )
+    }
 }

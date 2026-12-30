@@ -4,6 +4,7 @@ import com.mandrishti.app.model.AnalysisEngine
 import com.mandrishti.app.model.CommunicationMetrics
 import com.mandrishti.app.model.PsychologyReport
 import com.mandrishti.app.model.SignalScore
+import com.mandrishti.app.model.SpeakerInsight
 import com.mandrishti.app.model.ThinkingProfile
 import kotlin.math.max
 import kotlin.math.min
@@ -135,14 +136,16 @@ object OnDevicePsychologyAnalyzer {
         "previously", "used to", "last year", "last time", "already", "remember", "was", "were"
     )
 
-    private val refusalNegations = listOf(
-        "नहीं", "मत ", "ना ", "nahi", "nahin", "mat ", "not ", "never", "don't", "can't", "won't", "cannot"
+    private val negationRegex = Regex(
+        "(^|\\s|[.,!?;:()\"'“”‘’।\\-/])(नहीं|मत|ना|nahi|nahin|mat|not|never|don't|do not|can't|cannot|won't|wouldn't|shouldn't)(\\s|$|[.,!?;:()\"'“”‘’।\\-/])",
+        RegexOption.IGNORE_CASE
     )
 
     fun analyze(
         rawTranscript: String,
         language: String = "hi-IN",
-        wordsPerMinute: Int? = null
+        wordsPerMinute: Int? = null,
+        parseSpeakers: Boolean = true
     ): PsychologyReport {
         val text = rawTranscript.trim()
         val lower = text.lowercase()
@@ -386,8 +389,51 @@ object OnDevicePsychologyAnalyzer {
             ),
             unspokenCues = unspokenCues,
             suggestedResponses = suggestedResponses,
-            followUpQuestions = followUpQuestions
+            followUpQuestions = followUpQuestions,
+            speakers = if (parseSpeakers) extractSpeakerInsights(text, language) else emptyList()
         )
+    }
+
+    private val speakerLineRegex = Regex(
+        "^\\s*([\\p{L}\\p{M}0-9_ ]{1,24})\\s*[:：]\\s*(.+)$"
+    )
+
+    private fun extractSpeakerInsights(text: String, language: String): List<SpeakerInsight> {
+        val grouped = linkedMapOf<String, MutableList<String>>()
+        for (line in text.lines()) {
+            val match = speakerLineRegex.matchEntire(line) ?: continue
+            val label = match.groupValues[1].trim()
+            val content = match.groupValues[2].trim()
+            if (label.isNotEmpty() && content.isNotEmpty()) {
+                grouped.getOrPut(label) { mutableListOf() }.add(content)
+            }
+        }
+        if (grouped.size < 2) return emptyList()
+
+        val totalWords = grouped.values.sumOf { lines ->
+            tokenize(lines.joinToString(" ").lowercase()).size
+        }.coerceAtLeast(1)
+
+        return grouped.entries.map { (label, lines) ->
+            val combined = lines.joinToString(" ")
+            val sub = analyze(combined, language = language, wordsPerMinute = null, parseSpeakers = false)
+            val sharePct = ((sub.wordCount.toDouble() / totalWords) * 100.0).roundToInt().coerceIn(5, 95)
+            val roleGuess = when {
+                sub.communication.directness >= 68 && sub.wantsToDo.size >= sub.doesNotWantToDo.size -> "पहल करने वाला / निर्णायक"
+                sub.doesNotWantToDo.size > sub.wantsToDo.size -> "सतर्क / सीमा रखने वाला"
+                sub.communication.politeness >= 65 -> "संतुलित व विनम्र संवादक"
+                else -> "सहभागी वक्ता"
+            }
+            SpeakerInsight(
+                speakerLabel = label,
+                roleGuess = roleGuess,
+                speakingSharePct = sharePct,
+                primaryTone = sub.communication.primaryTone,
+                mentalitySummary = "${sub.mentalityArchetype}: ${sub.mentalitySummary}",
+                wantsToDo = sub.wantsToDo.take(3),
+                doesNotWantToDo = sub.doesNotWantToDo.take(3)
+            )
+        }
     }
 
     private fun tokenize(lower: String): List<String> =
@@ -414,7 +460,7 @@ object OnDevicePsychologyAnalyzer {
     }
 
     private fun isClauseNegated(cLower: String): Boolean {
-        return refusalNegations.any { cLower.contains(it) }
+        return negationRegex.containsMatchIn(cLower)
     }
 
     private fun countTokenHits(tokens: List<String>, lexicon: Set<String>): Int {

@@ -69,8 +69,11 @@ fun ManDrishtiApp(
                 AppTab.LISTEN -> ListenScreen(
                     state = state,
                     onLanguageSelected = viewModel::selectLanguage,
+                    onCaptureModeSelected = viewModel::selectCaptureMode,
+                    onToggleMultiSpeaker = viewModel::toggleMultiSpeakerMode,
+                    onSelectSpeaker = viewModel::selectActiveSpeaker,
                     onToggleMic = {
-                        if (state.isListening) viewModel.stopListening()
+                        if (state.isListening || state.isRecordingAudio) viewModel.stopCapture()
                         else onRequestMicAndListen()
                     },
                     onTranscriptChanged = viewModel::onTranscriptEdited,
@@ -93,6 +96,8 @@ fun ManDrishtiApp(
                             viewModel.selectTab(AppTab.SETTINGS)
                         }
                     },
+                    onShareText = viewModel::shareCurrentReportText,
+                    onExportPdf = viewModel::exportCurrentReportPdf,
                     onGoToListen = { viewModel.selectTab(AppTab.LISTEN) }
                 )
 
