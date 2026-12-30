@@ -1,0 +1,71 @@
+package com.mandrishti.app
+
+import com.mandrishti.app.analyzer.OnDevicePsychologyAnalyzer
+import com.mandrishti.app.analyzer.SampleConversations
+import com.mandrishti.app.model.AnalysisEngine
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class OnDevicePsychologyAnalyzerTest {
+
+    @Test
+    fun emptyTranscriptReturnsSafePlaceholder() {
+        val report = OnDevicePsychologyAnalyzer.analyze("   ")
+        assertEquals(0, report.wordCount)
+        assertEquals(AnalysisEngine.ON_DEVICE, report.engine)
+        assertTrue(report.wantsToDo.isEmpty())
+        assertTrue(report.doesNotWantToDo.isEmpty())
+    }
+
+    @Test
+    fun hindiBusinessDealSeparatesWantsAndAvoids() {
+        val sample = SampleConversations.items.first { it.id == "business_deal" }
+        val report = OnDevicePsychologyAnalyzer.analyze(sample.transcript, sample.language.bcp47)
+
+        assertTrue("Expected positive intent clause", report.wantsToDo.any { it.contains("चाहता हूँ") || it.contains("आगे") })
+        assertTrue("Expected avoid/resistance clause", report.doesNotWantToDo.any { it.contains("मुश्किल") || it.contains("डर") })
+        assertTrue("Expected 6 emotional signals", report.emotionalSignals.size == 6)
+        assertTrue("Expected unspoken cues", report.unspokenCues.isNotEmpty())
+        assertTrue("Expected follow-up questions", report.followUpQuestions.isNotEmpty())
+    }
+
+    @Test
+    fun hinglishNegatedWantRoutesToDoesNotWant() {
+        val text = "Main naya project shuru karna chahta hoon lekin roz late night kaam karna nahi chahta, mujhe tension ho rahi hai."
+        val report = OnDevicePsychologyAnalyzer.analyze(text, "en-IN")
+
+        assertTrue("Wants should include starting new project", report.wantsToDo.any { it.contains("shuru karna chahta") })
+        assertTrue("Avoids should include not wanting late night work", report.doesNotWantToDo.any { it.contains("nahi chahta") })
+    }
+
+    @Test
+    fun frustratedEnglishConversationDetectsFrustration() {
+        val text = "I am honestly tired of this useless argument and I am really angry that you never listen. I won't accept this unfair blame anymore."
+        val report = OnDevicePsychologyAnalyzer.analyze(text, "en-US")
+
+        val frustration = report.emotionalSignals.first { it.labelEn == "Frustration" }.score
+        assertTrue("Expected elevated frustration score, got $frustration", frustration >= 45)
+        assertTrue("Expected refusal in doesNotWantToDo", report.doesNotWantToDo.any { it.contains("won't") })
+    }
+
+    @Test
+    fun collaborativeWeLanguageDetected() {
+        val text = "Hum sab milkar plan banayenge aur humara team zaroor jeetega, let's grow together!"
+        val report = OnDevicePsychologyAnalyzer.analyze(text, "en-IN")
+
+        assertTrue(
+            "Expected collaborative focus, got ${report.thinking.selfVsOtherFocus}",
+            report.thinking.selfVsOtherFocus.contains("सहयोगी") || report.thinking.selfVsOtherFocus.contains("Collaborative")
+        )
+    }
+
+    @Test
+    fun wordsPerMinuteIncludedWhenProvided() {
+        val text = "मैं बिल्कुल तैयार हूँ और पक्का आपके साथ यह काम शुरू करूंगा।"
+        val report = OnDevicePsychologyAnalyzer.analyze(text, "hi-IN", wordsPerMinute = 180)
+
+        assertEquals(180, report.communication.wordsPerMinute)
+        assertTrue(report.communication.speakingStyleNote.contains("180"))
+    }
+}
