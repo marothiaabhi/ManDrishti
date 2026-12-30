@@ -1,4 +1,4 @@
-package com.mandrishti.app
+package com.mindpulse.ai
 
 import android.Manifest
 import android.content.pm.PackageManager
@@ -10,9 +10,9 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.core.content.ContextCompat
-import com.mandrishti.app.ui.MainViewModel
-import com.mandrishti.app.ui.ManDrishtiApp
-import com.mandrishti.app.ui.theme.ManDrishtiTheme
+import com.mindpulse.ai.ui.MainViewModel
+import com.mindpulse.ai.ui.MindPulseApp
+import com.mindpulse.ai.ui.theme.MindPulseTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -36,8 +36,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            ManDrishtiTheme {
-                ManDrishtiApp(
+            MindPulseTheme {
+                MindPulseApp(
                     viewModel = viewModel,
                     onRequestMicAndListen = ::ensureMicPermissionAndStart
                 )

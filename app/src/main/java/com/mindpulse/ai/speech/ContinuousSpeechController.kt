@@ -1,4 +1,4 @@
-package com.mandrishti.app.speech
+package com.mindpulse.ai.speech
 
 import android.content.Context
 import android.content.Intent
@@ -8,7 +8,7 @@ import android.os.Looper
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import com.mandrishti.app.model.SpeechLanguage
+import com.mindpulse.ai.model.SpeechLanguage
 
 /**
  * Manages continuous live speech recognition using Android's SpeechRecognizer.

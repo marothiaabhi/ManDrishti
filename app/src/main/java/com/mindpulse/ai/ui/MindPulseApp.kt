@@ -1,4 +1,4 @@
-package com.mandrishti.app.ui
+package com.mindpulse.ai.ui
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,14 +19,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import com.mandrishti.app.ui.screens.HistoryScreen
-import com.mandrishti.app.ui.screens.ListenScreen
-import com.mandrishti.app.ui.screens.ReportScreen
-import com.mandrishti.app.ui.screens.SettingsScreen
-import com.mandrishti.app.ui.theme.AppColors
+import com.mindpulse.ai.ui.screens.HistoryScreen
+import com.mindpulse.ai.ui.screens.ListenScreen
+import com.mindpulse.ai.ui.screens.ReportScreen
+import com.mindpulse.ai.ui.screens.SettingsScreen
+import com.mindpulse.ai.ui.theme.AppColors
 
 @Composable
-fun ManDrishtiApp(
+fun MindPulseApp(
     viewModel: MainViewModel,
     onRequestMicAndListen: () -> Unit
 ) {

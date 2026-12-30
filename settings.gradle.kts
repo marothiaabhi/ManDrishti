@@ -19,5 +19,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "ManDrishti"
+rootProject.name = "MindPulseAI"
 include(":app")

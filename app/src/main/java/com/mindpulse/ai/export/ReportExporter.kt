@@ -1,4 +1,4 @@
-package com.mandrishti.app.export
+package com.mindpulse.ai.export
 
 import android.content.Context
 import android.content.Intent
@@ -10,7 +10,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import androidx.core.content.FileProvider
-import com.mandrishti.app.model.PsychologyReport
+import com.mindpulse.ai.model.PsychologyReport
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
@@ -28,7 +28,7 @@ object ReportExporter {
             .format(Date(report.timestampMs))
 
         return buildString {
-            appendLine("🔮 *मनदृष्टि (ManDrishti) — मनोविज्ञान रिपोर्ट*")
+            appendLine("🔮 *MindPulse AI — मनोविज्ञान रिपोर्ट*")
             appendLine("📅 $dateStr | इंजन: ${report.engine.labelHi}")
             appendLine("────────────────────────")
             appendLine("🧠 *संभावित मानसिकता:* ${report.mentalityArchetype}")
@@ -102,7 +102,7 @@ object ReportExporter {
         val text = buildShareText(report)
         val sendIntent = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_SUBJECT, "मनदृष्टि रिपोर्ट: ${report.mentalityArchetype}")
+            putExtra(Intent.EXTRA_SUBJECT, "MindPulse AI रिपोर्ट: ${report.mentalityArchetype}")
             putExtra(Intent.EXTRA_TEXT, text)
         }
         val chooser = Intent.createChooser(sendIntent, "रिपोर्ट शेयर करें (WhatsApp / अन्य)")
@@ -113,7 +113,7 @@ object ReportExporter {
     fun exportAndSharePdf(context: Context, report: PsychologyReport): Result<File> = runCatching {
         val reportsDir = File(context.cacheDir, "reports").apply { mkdirs() }
         val safeId = report.id.take(8).ifBlank { System.currentTimeMillis().toString() }
-        val pdfFile = File(reportsDir, "ManDrishti_Report_$safeId.pdf")
+        val pdfFile = File(reportsDir, "MindPulseAI_Report_$safeId.pdf")
 
         val pageWidth = 595   // A4 points
         val pageHeight = 842
@@ -188,7 +188,7 @@ object ReportExporter {
         // Top dark header banner
         canvas.drawRoundRect(margin, y, pageWidth - margin, y + 72f, 12f, 12f, headerBgPaint)
         canvas.drawRect(margin, y + 66f, pageWidth - margin, y + 72f, accentPaint)
-        canvas.drawText("मनदृष्टि (ManDrishti) — मनोविज्ञान रिपोर्ट", margin + 16f, y + 32f, titlePaint)
+        canvas.drawText("MindPulse AI — मनोविज्ञान रिपोर्ट", margin + 16f, y + 32f, titlePaint)
         val dateStr = SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale("hi", "IN"))
             .format(Date(report.timestampMs))
         canvas.drawText("$dateStr  |  ${report.engine.labelHi}  |  ${report.wordCount} शब्द", margin + 16f, y + 52f, subHeaderPaint)
@@ -265,7 +265,7 @@ object ReportExporter {
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
             type = "application/pdf"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "मनदृष्टि रिपोर्ट: ${report.mentalityArchetype}")
+            putExtra(Intent.EXTRA_SUBJECT, "MindPulse AI रिपोर्ट: ${report.mentalityArchetype}")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         val chooser = Intent.createChooser(shareIntent, "PDF रिपोर्ट शेयर / सेव करें")

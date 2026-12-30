@@ -1,4 +1,4 @@
-package com.mandrishti.app.speech
+package com.mindpulse.ai.speech
 
 import android.content.Context
 import android.media.MediaRecorder

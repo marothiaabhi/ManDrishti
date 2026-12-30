@@ -1,11 +1,11 @@
-package com.mandrishti.app.analyzer
+package com.mindpulse.ai.analyzer
 
-import com.mandrishti.app.model.AnalysisEngine
-import com.mandrishti.app.model.CommunicationMetrics
-import com.mandrishti.app.model.PsychologyReport
-import com.mandrishti.app.model.SignalScore
-import com.mandrishti.app.model.SpeakerInsight
-import com.mandrishti.app.model.ThinkingProfile
+import com.mindpulse.ai.model.AnalysisEngine
+import com.mindpulse.ai.model.CommunicationMetrics
+import com.mindpulse.ai.model.PsychologyReport
+import com.mindpulse.ai.model.SignalScore
+import com.mindpulse.ai.model.SpeakerInsight
+import com.mindpulse.ai.model.ThinkingProfile
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt

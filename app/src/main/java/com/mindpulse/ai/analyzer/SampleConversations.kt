@@ -1,7 +1,7 @@
-package com.mandrishti.app.analyzer
+package com.mindpulse.ai.analyzer
 
-import com.mandrishti.app.model.SampleConversation
-import com.mandrishti.app.model.SpeechLanguage
+import com.mindpulse.ai.model.SampleConversation
+import com.mindpulse.ai.model.SpeechLanguage
 
 object SampleConversations {
     val items: List<SampleConversation> = listOf(

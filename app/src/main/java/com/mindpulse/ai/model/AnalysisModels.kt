@@ -1,4 +1,4 @@
-package com.mandrishti.app.model
+package com.mindpulse.ai.model
 
 import java.util.UUID
 

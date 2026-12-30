@@ -1,4 +1,4 @@
-package com.mandrishti.app.ui.screens
+package com.mindpulse.ai.ui.screens
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -53,11 +53,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.mandrishti.app.model.AnalysisEngine
-import com.mandrishti.app.model.PsychologyReport
-import com.mandrishti.app.model.SignalScore
-import com.mandrishti.app.model.SpeakerInsight
-import com.mandrishti.app.ui.theme.AppColors
+import com.mindpulse.ai.model.AnalysisEngine
+import com.mindpulse.ai.model.PsychologyReport
+import com.mindpulse.ai.model.SignalScore
+import com.mindpulse.ai.model.SpeakerInsight
+import com.mindpulse.ai.ui.theme.AppColors
 
 @Composable
 fun ReportScreen(

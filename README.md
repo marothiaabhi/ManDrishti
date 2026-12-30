@@ -1,6 +1,6 @@
-# मनदृष्टि (ManDrishti) — Android Speech & Voice Psychology Analyzer
+# MindPulse AI — Android Speech & Voice Psychology Analyzer
 
-**मनदृष्टि (ManDrishti)** एक आधुनिक Android (Jetpack Compose + Material 3) ऐप है जो किसी व्यक्ति की लाइव आवाज़, सीधी ऑडियो रिकॉर्डिंग, या पेस्ट किए गए टेक्स्ट/चैट को समझकर भाषाई व ध्वनि संकेतों के आधार पर विश्लेषण करता है:
+**MindPulse AI** एक आधुनिक Android (Jetpack Compose + Material 3) ऐप है जो किसी व्यक्ति की लाइव आवाज़, सीधी ऑडियो रिकॉर्डिंग, या पेस्ट किए गए टेक्स्ट/चैट को समझकर भाषाई व ध्वनि संकेतों के आधार पर विश्लेषण करता है:
 
 - **संभावित मानसिकता (Mentality Archetype & Summary)**
 - **अभी क्या सोच रहा है (Current Mindset)**
@@ -21,7 +21,7 @@
 ## ✨ मुख्य आर्किटेक्चर
 
 ```
-app/src/main/java/com/mandrishti/app/
+app/src/main/java/com/mindpulse/ai/
 ├── MainActivity.kt                         # Entry point + RECORD_AUDIO runtime permission
 ├── model/AnalysisModels.kt                 # Models (Report, VoiceTone, SpeakerInsight, Signals)
 ├── analyzer/
@@ -35,7 +35,7 @@ app/src/main/java/com/mandrishti/app/
 ├── data/SessionRepository.kt               # On-device SharedPreferences + JSON history storage
 └── ui/
     ├── MainViewModel.kt                    # State management, live capture, AI & export orchestration
-    ├── ManDrishtiApp.kt                    # Bottom navigation scaffold
+    ├── MindPulseApp.kt                    # Bottom navigation scaffold
     ├── theme/Theme.kt                      # Dark-first Material 3 design system
     └── screens/
         ├── ListenScreen.kt                 # Live/Audio-Tone switcher, speaker tags, mic orb & samples
@@ -51,7 +51,7 @@ app/src/main/java/com/mandrishti/app/
 हर `push` (या `v*` टैग) पर `.github/workflows/android-apk.yml`:
 1. यूनिट टेस्ट चलाता है (`gradle testDebugUnitTest`)
 2. Debug APK बनाता है (`gradle assembleDebug`)
-3. **Actions → Latest Run → Artifacts** में डाउनलोड करने योग्य **`ManDrishti-debug-apk`** अपलोड करता है (और `v*` टैग पर GitHub Release भी बनाता है)।
+3. **Actions → Latest Run → Artifacts** में डाउनलोड करने योग्य **`MindPulseAI-debug-apk`** अपलोड करता है (और `v*` टैग पर GitHub Release भी बनाता है)।
 
 ---
 

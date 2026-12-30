@@ -1,8 +1,8 @@
-package com.mandrishti.app
+package com.mindpulse.ai
 
-import com.mandrishti.app.analyzer.OnDevicePsychologyAnalyzer
-import com.mandrishti.app.analyzer.SampleConversations
-import com.mandrishti.app.model.AnalysisEngine
+import com.mindpulse.ai.analyzer.OnDevicePsychologyAnalyzer
+import com.mindpulse.ai.analyzer.SampleConversations
+import com.mindpulse.ai.model.AnalysisEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test

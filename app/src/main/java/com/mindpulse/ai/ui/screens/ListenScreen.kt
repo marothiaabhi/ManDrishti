@@ -1,4 +1,4 @@
-package com.mandrishti.app.ui.screens
+package com.mindpulse.ai.ui.screens
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -62,12 +62,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.mandrishti.app.analyzer.SampleConversations
-import com.mandrishti.app.model.CaptureMode
-import com.mandrishti.app.model.SampleConversation
-import com.mandrishti.app.model.SpeechLanguage
-import com.mandrishti.app.ui.UiState
-import com.mandrishti.app.ui.theme.AppColors
+import com.mindpulse.ai.analyzer.SampleConversations
+import com.mindpulse.ai.model.CaptureMode
+import com.mindpulse.ai.model.SampleConversation
+import com.mindpulse.ai.model.SpeechLanguage
+import com.mindpulse.ai.ui.UiState
+import com.mindpulse.ai.ui.theme.AppColors
 
 @Composable
 fun ListenScreen(
@@ -103,7 +103,7 @@ fun ListenScreen(
         ) {
             Column {
                 Text(
-                    text = "मनदृष्टि",
+                    text = "MindPulse AI",
                     style = MaterialTheme.typography.headlineLarge,
                     color = AppColors.TextPrimary
                 )

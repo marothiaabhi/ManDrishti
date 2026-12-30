@@ -5,15 +5,15 @@ plugins {
 }
 
 android {
-    namespace = "com.mandrishti.app"
+    namespace = "com.mindpulse.ai"
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.mandrishti.app"
+        applicationId = "com.mindpulse.ai"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

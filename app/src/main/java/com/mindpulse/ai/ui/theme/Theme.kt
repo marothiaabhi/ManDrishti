@@ -1,4 +1,4 @@
-package com.mandrishti.app.ui.theme
+package com.mindpulse.ai.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
@@ -30,7 +30,7 @@ object AppColors {
     val TextMuted = Color(0xFF64748B)
 }
 
-private val ManDrishtiColorScheme = darkColorScheme(
+private val MindPulseColorScheme = darkColorScheme(
     primary = AppColors.Teal,
     onPrimary = Color(0xFF042F2E),
     primaryContainer = AppColors.TealSoft,
@@ -63,9 +63,9 @@ private val AppTypography = Typography(
 )
 
 @Composable
-fun ManDrishtiTheme(content: @Composable () -> Unit) {
+fun MindPulseTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = ManDrishtiColorScheme,
+        colorScheme = MindPulseColorScheme,
         typography = AppTypography,
         content = content
     )

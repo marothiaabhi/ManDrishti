@@ -1,15 +1,15 @@
-package com.mandrishti.app.data
+package com.mindpulse.ai.data
 
 import android.content.Context
-import com.mandrishti.app.model.AnalysisEngine
-import com.mandrishti.app.model.AppSettings
-import com.mandrishti.app.model.CommunicationMetrics
-import com.mandrishti.app.model.PsychologyReport
-import com.mandrishti.app.model.SignalScore
-import com.mandrishti.app.model.SpeakerInsight
-import com.mandrishti.app.model.SpeechLanguage
-import com.mandrishti.app.model.ThinkingProfile
-import com.mandrishti.app.model.VoiceToneAnalysis
+import com.mindpulse.ai.model.AnalysisEngine
+import com.mindpulse.ai.model.AppSettings
+import com.mindpulse.ai.model.CommunicationMetrics
+import com.mindpulse.ai.model.PsychologyReport
+import com.mindpulse.ai.model.SignalScore
+import com.mindpulse.ai.model.SpeakerInsight
+import com.mindpulse.ai.model.SpeechLanguage
+import com.mindpulse.ai.model.ThinkingProfile
+import com.mindpulse.ai.model.VoiceToneAnalysis
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -19,7 +19,7 @@ import java.io.File
  */
 class SessionRepository(context: Context) {
 
-    private val prefs = context.getSharedPreferences("mandrishti_prefs", Context.MODE_PRIVATE)
+    private val prefs = context.getSharedPreferences("mindpulse_prefs", Context.MODE_PRIVATE)
     private val historyFile = File(context.filesDir, "analysis_history.json")
 
     fun loadSettings(): AppSettings {

@@ -1,4 +1,4 @@
-package com.mandrishti.app.ui.screens
+package com.mindpulse.ai.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -47,10 +47,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.mandrishti.app.analyzer.GeminiPsychologyClient
-import com.mandrishti.app.model.AppSettings
-import com.mandrishti.app.model.SpeechLanguage
-import com.mandrishti.app.ui.theme.AppColors
+import com.mindpulse.ai.analyzer.GeminiPsychologyClient
+import com.mindpulse.ai.model.AppSettings
+import com.mindpulse.ai.model.SpeechLanguage
+import com.mindpulse.ai.ui.theme.AppColors
 
 @Composable
 fun SettingsScreen(

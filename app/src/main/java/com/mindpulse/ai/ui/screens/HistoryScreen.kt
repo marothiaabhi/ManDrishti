@@ -1,4 +1,4 @@
-package com.mandrishti.app.ui.screens
+package com.mindpulse.ai.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -53,9 +53,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.mandrishti.app.model.AnalysisEngine
-import com.mandrishti.app.model.PsychologyReport
-import com.mandrishti.app.ui.theme.AppColors
+import com.mindpulse.ai.model.AnalysisEngine
+import com.mindpulse.ai.model.PsychologyReport
+import com.mindpulse.ai.ui.theme.AppColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
