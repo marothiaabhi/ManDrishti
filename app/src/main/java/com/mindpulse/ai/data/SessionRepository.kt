@@ -2,6 +2,7 @@ package com.mindpulse.ai.data
 
 import android.content.Context
 import com.mindpulse.ai.model.AnalysisEngine
+import com.mindpulse.ai.model.AppLanguage
 import com.mindpulse.ai.model.AppSettings
 import com.mindpulse.ai.model.CommunicationMetrics
 import com.mindpulse.ai.model.PsychologyReport
@@ -24,13 +25,18 @@ class SessionRepository(context: Context) {
 
     fun loadSettings(): AppSettings {
         val apiKey = prefs.getString(KEY_GEMINI_API, "").orEmpty()
+        val model = prefs.getString(KEY_GEMINI_MODEL, "gemini-helium").orEmpty().ifBlank { "gemini-helium" }
         val autoAi = prefs.getBoolean(KEY_AUTO_GEMINI, false)
+        val appLangCode = prefs.getString(KEY_APP_LANG, AppLanguage.HINDI.code)
+        val appLang = AppLanguage.entries.firstOrNull { it.code == appLangCode } ?: AppLanguage.HINDI
         val langCode = prefs.getString(KEY_DEFAULT_LANG, SpeechLanguage.HINDI.bcp47)
         val showConsent = prefs.getBoolean(KEY_SHOW_CONSENT, true)
         val lang = SpeechLanguage.entries.firstOrNull { it.bcp47 == langCode } ?: SpeechLanguage.HINDI
         return AppSettings(
             geminiApiKey = apiKey,
+            geminiModel = model,
             autoAnalyzeWithGemini = autoAi,
+            appLanguage = appLang,
             defaultLanguage = lang,
             showConsentBanner = showConsent
         )
@@ -39,7 +45,9 @@ class SessionRepository(context: Context) {
     fun saveSettings(settings: AppSettings) {
         prefs.edit()
             .putString(KEY_GEMINI_API, settings.geminiApiKey.trim())
+            .putString(KEY_GEMINI_MODEL, settings.geminiModel.trim().ifBlank { "gemini-helium" })
             .putBoolean(KEY_AUTO_GEMINI, settings.autoAnalyzeWithGemini)
+            .putString(KEY_APP_LANG, settings.appLanguage.code)
             .putString(KEY_DEFAULT_LANG, settings.defaultLanguage.bcp47)
             .putBoolean(KEY_SHOW_CONSENT, settings.showConsentBanner)
             .apply()
@@ -230,7 +238,9 @@ class SessionRepository(context: Context) {
 
     private companion object {
         const val KEY_GEMINI_API = "gemini_api_key"
+        const val KEY_GEMINI_MODEL = "gemini_model"
         const val KEY_AUTO_GEMINI = "auto_analyze_gemini"
+        const val KEY_APP_LANG = "app_language"
         const val KEY_DEFAULT_LANG = "default_language"
         const val KEY_SHOW_CONSENT = "show_consent_banner"
     }

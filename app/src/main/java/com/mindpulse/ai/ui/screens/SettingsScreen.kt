@@ -3,6 +3,7 @@ package com.mindpulse.ai.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OpenInBrowser
 import androidx.compose.material.icons.rounded.Refresh
@@ -58,18 +60,21 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mindpulse.ai.BuildConfig
-import com.mindpulse.ai.analyzer.GeminiPsychologyClient
+import com.mindpulse.ai.model.AppLanguage
 import com.mindpulse.ai.model.AppSettings
 import com.mindpulse.ai.model.SpeechLanguage
+import com.mindpulse.ai.ui.i18n.AppStrings
 import com.mindpulse.ai.ui.theme.AppColors
 import com.mindpulse.ai.util.DiagnosticItem
 
 @Composable
 fun SettingsScreen(
     settings: AppSettings,
+    strings: AppStrings,
     isTestingKey: Boolean,
     keyTestStatus: String?,
     diagnostics: List<DiagnosticItem>,
+    onAppLanguageSelected: (AppLanguage) -> Unit,
     onSaveSettings: (AppSettings) -> Unit,
     onTestApiKey: (String) -> Unit,
     onRefreshDiagnostics: () -> Unit,
@@ -96,11 +101,67 @@ fun SettingsScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("सेटिंग्स", style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
-            Text("v${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.labelSmall, color = AppColors.TextMuted)
+            Text(strings.settingsTitle, style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
+            Surface(shape = RoundedCornerShape(10.dp), color = AppColors.TealSoft) {
+                Text(
+                    "v${BuildConfig.VERSION_NAME}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = AppColors.Teal,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
         }
 
-        // Gemini AI Key card
+        // 1. TOP PRIORITY: APP LANGUAGE SWITCHER (instant, zero restart)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = AppColors.TealSoft.copy(alpha = 0.45f),
+            border = BorderStroke(1.5.dp, AppColors.Teal.copy(alpha = 0.6f))
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Language, contentDescription = null, tint = AppColors.Teal, modifier = Modifier.size(22.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(strings.appLanguageTitle, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary, fontWeight = FontWeight.Bold)
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(strings.appLanguageSubtitle, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary)
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AppLanguage.entries.forEach { lang ->
+                        val selected = settings.appLanguage == lang
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onAppLanguageSelected(lang) },
+                            shape = RoundedCornerShape(12.dp),
+                            color = if (selected) AppColors.Teal else AppColors.Background,
+                            border = BorderStroke(1.dp, if (selected) AppColors.Teal else AppColors.SurfaceBorder)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = lang.displayLabel,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = if (selected) Color(0xFF042F2E) else AppColors.TextPrimary,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                                )
+                                if (selected) {
+                                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color(0xFF042F2E), modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 2. Gemini AI Key & Model Selector
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -111,14 +172,10 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = AppColors.Violet, modifier = Modifier.size(20.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Gemini AI सेटअप (वॉइस AI + ऑडियो टोन)", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
+                    Text(strings.geminiCardTitle, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
                 }
                 Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    "मॉडल: ${GeminiPsychologyClient.MODEL_NAME} • ऑफ़लाइन विश्लेषण बिना Key के चलता है। दुनिया के हर सवाल का स्मार्ट जवाब और ऑडियो टोन विश्लेषण पाने के लिए Google AI Studio से फ़्री API Key जोड़ें:",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = AppColors.TextSecondary
-                )
+                Text(strings.geminiCardDesc, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary)
                 Spacer(modifier = Modifier.height(8.dp))
                 OutlinedButton(
                     onClick = {
@@ -131,7 +188,7 @@ fun SettingsScreen(
                 ) {
                     Icon(Icons.Rounded.OpenInBrowser, contentDescription = null, tint = AppColors.Sky, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Google AI Studio से फ़्री API Key लें", style = MaterialTheme.typography.labelMedium, color = AppColors.Sky)
+                    Text(strings.getFreeKeyBtn, style = MaterialTheme.typography.labelMedium, color = AppColors.Sky)
                 }
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -143,13 +200,13 @@ fun SettingsScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    label = { Text("Gemini API Key") },
+                    label = { Text(strings.apiKeyLabel) },
                     leadingIcon = { Icon(Icons.Rounded.Key, contentDescription = null) },
                     trailingIcon = {
                         IconButton(onClick = { showKey = !showKey }) {
                             Icon(
                                 if (showKey) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                                contentDescription = "Key दिखाएँ/छुपाएँ"
+                                contentDescription = "Toggle key"
                             )
                         }
                     },
@@ -166,6 +223,26 @@ fun SettingsScreen(
                 )
 
                 Spacer(modifier = Modifier.height(10.dp))
+                Text(strings.modelLabel, style = MaterialTheme.typography.labelMedium, color = AppColors.TextSecondary)
+                Spacer(modifier = Modifier.height(6.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("gemini-helium", "gemini-3.5-flash-lite").forEach { modelId ->
+                        val selected = settings.geminiModel == modelId
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSaveSettings(settings.copy(geminiModel = modelId)) },
+                            label = { Text(modelId, style = MaterialTheme.typography.labelSmall) },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = AppColors.VioletSoft,
+                                selectedLabelColor = AppColors.Violet,
+                                containerColor = AppColors.Background,
+                                labelColor = AppColors.TextSecondary
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Button(
@@ -177,7 +254,7 @@ fun SettingsScreen(
                         shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = AppColors.Violet, contentColor = Color(0xFF1E1B4B))
                     ) {
-                        Text("सेव करें", fontWeight = FontWeight.Bold)
+                        Text(strings.saveBtn, fontWeight = FontWeight.Bold)
                     }
 
                     OutlinedButton(
@@ -192,13 +269,13 @@ fun SettingsScreen(
                             CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AppColors.Teal)
                             Spacer(modifier = Modifier.width(6.dp))
                         }
-                        Text("Key जाँचें")
+                        Text(strings.testKeyBtn)
                     }
                 }
 
                 if (savedBanner) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    Text("✓ API Key आपके फ़ोन में सुरक्षित रूप से सेव हो गई।", style = MaterialTheme.typography.labelMedium, color = AppColors.Teal)
+                    Text(strings.keySavedMsg, style = MaterialTheme.typography.labelMedium, color = AppColors.Teal)
                 }
 
                 if (keyTestStatus != null) {
@@ -213,15 +290,15 @@ fun SettingsScreen(
                 Spacer(modifier = Modifier.height(14.dp))
 
                 ToggleSettingRow(
-                    title = "हमेशा Gemini AI से विश्लेषण करें",
-                    subtitle = "चालू रखने पर 'तुरंत समझें' दबाते ही AI विश्लेषण चलेगा",
+                    title = strings.autoGeminiTitle,
+                    subtitle = strings.autoGeminiSub,
                     checked = settings.autoAnalyzeWithGemini,
                     onCheckedChange = { onSaveSettings(settings.copy(autoAnalyzeWithGemini = it)) }
                 )
             }
         }
 
-        // Live Phone Health Diagnostics
+        // 3. Phone Health Diagnostics
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -237,10 +314,10 @@ fun SettingsScreen(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.HealthAndSafety, contentDescription = null, tint = AppColors.Teal, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("फ़ोन स्वास्थ्य जाँच (Diagnostics)", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
+                        Text(strings.diagnosticsTitle, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
                     }
                     IconButton(onClick = onRefreshDiagnostics, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "दोबारा जाँचें", tint = AppColors.Sky)
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh", tint = AppColors.Sky)
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
@@ -281,13 +358,13 @@ fun SettingsScreen(
                 }
                 if (diagnostics.any { it.title == "पिछला क्रैश लॉग" }) {
                     TextButton(onClick = onClearCrashLog) {
-                        Text("क्रैश लॉग हटाएँ", color = AppColors.Coral)
+                        Text(strings.clearCrashLogBtn, color = AppColors.Coral)
                     }
                 }
             }
         }
 
-        // Default Language
+        // 4. Speech Recognition Input Language
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -295,7 +372,7 @@ fun SettingsScreen(
             border = BorderStroke(1.dp, AppColors.SurfaceBorder)
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text("डिफ़ॉल्ट सुनने की भाषा", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
+                Text(strings.speechLangTitle, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SpeechLanguage.entries.forEach { lang ->
@@ -316,7 +393,7 @@ fun SettingsScreen(
             }
         }
 
-        // Consent & privacy
+        // 5. Consent & Privacy
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
@@ -325,8 +402,8 @@ fun SettingsScreen(
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
                 ToggleSettingRow(
-                    title = "सहमति सूचना बैनर दिखाएँ",
-                    subtitle = "सुनने की स्क्रीन पर नैतिक उपयोग का रिमाइंडर दिखाएगा",
+                    title = strings.consentToggleTitle,
+                    subtitle = strings.consentToggleSub,
                     checked = settings.showConsentBanner,
                     onCheckedChange = { onSaveSettings(settings.copy(showConsentBanner = it)) }
                 )
@@ -334,11 +411,7 @@ fun SettingsScreen(
                 Row(verticalAlignment = Alignment.Top) {
                     Icon(Icons.Rounded.Lock, contentDescription = null, tint = AppColors.Teal, modifier = Modifier.size(18.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        "गोपनीयता: ऑफ़लाइन विश्लेषण में आपका ऑडियो या टेक्स्ट किसी सर्वर पर नहीं जाता। जब आप स्वयं Gemini AI बटन दबाते हैं, केवल तभी लिखा हुआ टेक्स्ट सीधे Google Gemini API को भेजा जाता है।",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AppColors.TextSecondary
-                    )
+                    Text(strings.privacyNote, style = MaterialTheme.typography.labelMedium, color = AppColors.TextSecondary)
                 }
             }
         }

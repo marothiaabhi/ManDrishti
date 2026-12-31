@@ -68,11 +68,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import com.mindpulse.ai.model.ChatMessage
 import com.mindpulse.ai.ui.UiState
+import com.mindpulse.ai.ui.i18n.AppStrings
 import com.mindpulse.ai.ui.theme.AppColors
 
 @Composable
 fun AssistantScreen(
     state: UiState,
+    strings: AppStrings,
     onToggleVoiceOrb: () -> Unit,
     onOpenVoicePopup: () -> Unit,
     onAskText: (String) -> Unit,
@@ -84,23 +86,8 @@ fun AssistantScreen(
     var typedQuestion by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
-    val quickPrompts = remember(state.currentReport != null) {
-        if (state.currentReport != null) {
-            listOf(
-                "ये बंदा क्या चाहता है?",
-                "इसकी मानसिकता कैसी है?",
-                "मैं इसे क्या जवाब दूँ?",
-                "कोई स्मार्ट सवाल बताओ",
-                "क्या छुपा संकेत है?"
-            )
-        } else {
-            listOf(
-                "नमस्ते, तुम क्या कर सकते हो?",
-                "अभी समय क्या हुआ है?",
-                "लोगों की बात कैसे समझें?",
-                "इंटरव्यू में आत्मविश्वास कैसे बढ़ाएँ?"
-            )
-        }
+    val quickPrompts = remember(state.currentReport != null, strings.lang) {
+        if (state.currentReport != null) strings.quickPromptsWithReport else strings.quickPromptsGeneral
     }
 
     LaunchedEffect(state.chatMessages.size, state.isAssistantThinking) {
@@ -115,45 +102,28 @@ fun AssistantScreen(
             .fillMaxSize()
             .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(modifier = Modifier.weight(1f)) {
+                Text(strings.assistantTitle, style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
                 Text(
-                    text = "MindPulse वॉइस AI",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = AppColors.TextPrimary
-                )
-                Text(
-                    text = if (state.settings.geminiApiKey.isNotBlank()) {
-                        "बोलकर कुछ भी पूछें — Gemini AI जवाब बोलकर सुनाएगा"
-                    } else {
-                        "ऑफ़लाइन मोड • सेटिंग्स में API Key से अनलिमिटेड AI जवाब"
-                    },
+                    if (state.settings.geminiApiKey.isNotBlank()) strings.assistantSubAi else strings.assistantSubOffline,
                     style = MaterialTheme.typography.labelSmall,
                     color = AppColors.TextSecondary
                 )
             }
             IconButton(onClick = onResetChat) {
-                Icon(Icons.Rounded.Refresh, contentDescription = "नई बातचीत", tint = AppColors.TextSecondary)
+                Icon(Icons.Rounded.Refresh, contentDescription = strings.newChat, tint = AppColors.TextSecondary)
             }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Controls row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(
                 selected = state.handsFreeAutoLoop,
                 onClick = { onToggleHandsFree(!state.handsFreeAutoLoop) },
                 leadingIcon = { Icon(Icons.Rounded.Loop, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                label = { Text("हैंड्स-फ़्री लूप") },
+                label = { Text(strings.handsFreeLoop) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = AppColors.TealSoft,
                     selectedLabelColor = AppColors.Teal,
@@ -172,7 +142,7 @@ fun AssistantScreen(
                         modifier = Modifier.size(16.dp)
                     )
                 },
-                label = { Text(if (state.speakRepliesAloud) "आवाज़ चालू" else "म्यूट") },
+                label = { Text(if (state.speakRepliesAloud) strings.voiceOn else strings.muted) },
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = AppColors.VioletSoft,
                     selectedLabelColor = AppColors.Violet,
@@ -183,13 +153,9 @@ fun AssistantScreen(
             )
         }
 
-        // Chat timeline
         LazyColumn(
             state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
+            modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 4.dp)
         ) {
@@ -205,18 +171,14 @@ fun AssistantScreen(
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = AppColors.Teal, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("बोलकर कुछ भी पूछें!", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
+                                Text(strings.assistantEmptyTitle, style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
                             }
                             Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = "नीचे चमकते हुए माइक बटन को दबाएँ और अपनी बात बोलें। AI आपकी आवाज़ सुनकर हिंदी में जवाब देगा और बोलकर सुनाएगा।",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = AppColors.TextSecondary
-                            )
+                            Text(strings.assistantEmptyBody, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary)
                             if (state.currentReport != null) {
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
-                                    text = "🔗 पिछली रिपोर्ट जुड़ी हुई है: “${state.currentReport.mentalityArchetype}”",
+                                    "${strings.linkedReportPrefix} “${state.currentReport.mentalityArchetype}”",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = AppColors.Violet
                                 )
@@ -227,7 +189,7 @@ fun AssistantScreen(
             }
 
             items(state.chatMessages, key = { it.id }) { msg ->
-                ChatBubble(message = msg, onReplay = { onReplayMessage(msg) })
+                ChatBubble(message = msg, replayLabel = strings.replayBtn, onReplay = { onReplayMessage(msg) })
             }
 
             if (state.isAssistantThinking) {
@@ -235,19 +197,13 @@ fun AssistantScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = AppColors.Violet)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("MindPulse सोच रहा है…", style = MaterialTheme.typography.bodyMedium, color = AppColors.Violet)
+                        Text(strings.thinkingText, style = MaterialTheme.typography.bodyMedium, color = AppColors.Violet)
                     }
                 }
             }
         }
 
-        // Quick question chips
-        LazyRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(bottom = 8.dp)
-        ) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
             items(quickPrompts) { prompt ->
                 Surface(
                     modifier = Modifier.clickable(enabled = !state.isAssistantThinking) { onAskText(prompt) },
@@ -255,24 +211,12 @@ fun AssistantScreen(
                     color = AppColors.SurfaceElevated,
                     border = BorderStroke(1.dp, AppColors.SurfaceBorder)
                 ) {
-                    Text(
-                        text = prompt,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = AppColors.TextPrimary,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
-                    )
+                    Text(prompt, style = MaterialTheme.typography.labelMedium, color = AppColors.TextPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
                 }
             }
         }
 
-        // Voice Orb + Status strip
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
-        ) {
+        Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             VoiceAssistantOrb(
                 isListening = state.isAssistantListening,
                 isThinking = state.isAssistantThinking,
@@ -283,10 +227,10 @@ fun AssistantScreen(
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 val heading = when {
-                    state.isAssistantSpeaking -> "बोल रहा है… (रोकने के लिए दबाएँ)"
-                    state.isAssistantThinking -> "जवाब तैयार कर रहा है…"
-                    state.isAssistantListening -> "आपकी आवाज़ सुन रहा है…"
-                    else -> "बोलकर पूछने के लिए माइक दबाएँ"
+                    state.isAssistantSpeaking -> strings.orbSpeaking
+                    state.isAssistantThinking -> strings.orbThinking
+                    state.isAssistantListening -> strings.orbListening
+                    else -> strings.orbIdle
                 }
                 val accent = when {
                     state.isAssistantSpeaking -> AppColors.Sky
@@ -296,45 +240,27 @@ fun AssistantScreen(
                 }
                 Text(heading, style = MaterialTheme.typography.titleMedium, color = accent, fontWeight = FontWeight.SemiBold)
                 if (state.isAssistantListening && state.assistantPartialText.isNotBlank()) {
-                    Text(
-                        text = "“${state.assistantPartialText}”",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = AppColors.TextPrimary,
-                        maxLines = 2
-                    )
+                    Text("“${state.assistantPartialText}”", style = MaterialTheme.typography.bodyMedium, color = AppColors.TextPrimary, maxLines = 2)
                 } else {
-                    Text(
-                        text = if (state.handsFreeAutoLoop) "जवाब के बाद अपने आप दोबारा सुनेगा" else "एक बार सुनकर जवाब देगा",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = AppColors.TextMuted
-                    )
+                    Text(if (state.handsFreeAutoLoop) strings.orbLoopHint else strings.orbSingleHint, style = MaterialTheme.typography.labelSmall, color = AppColors.TextMuted)
                 }
             }
             if (!state.isAssistantListening && !state.isAssistantSpeaking && !state.isAssistantThinking) {
                 IconButton(onClick = onOpenVoicePopup) {
-                    Icon(
-                        imageVector = Icons.Rounded.GraphicEq,
-                        contentDescription = "Google वॉइस पॉपअप",
-                        tint = AppColors.Sky
-                    )
+                    Icon(Icons.Rounded.GraphicEq, contentDescription = strings.backupVoicePopup, tint = AppColors.Sky)
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(6.dp))
 
-        // Optional text input
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
                 value = typedQuestion,
                 onValueChange = { typedQuestion = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                placeholder = { Text("या यहाँ टाइप करके पूछें…", color = AppColors.TextMuted) },
+                placeholder = { Text(strings.typeQuestionHint, color = AppColors.TextMuted) },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = {
                     val q = typedQuestion.trim()
@@ -368,7 +294,7 @@ fun AssistantScreen(
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = "भेजें",
+                        contentDescription = "Send",
                         tint = if (typedQuestion.isNotBlank()) Color(0xFF042F2E) else AppColors.TextMuted
                     )
                 }
@@ -378,7 +304,7 @@ fun AssistantScreen(
 }
 
 @Composable
-private fun ChatBubble(message: ChatMessage, onReplay: () -> Unit) {
+private fun ChatBubble(message: ChatMessage, replayLabel: String, onReplay: () -> Unit) {
     val alignment = if (message.isUser) Alignment.CenterEnd else Alignment.CenterStart
     val bgColor = if (message.isUser) AppColors.TealSoft else AppColors.SurfaceElevated
     val borderColor = if (message.isUser) AppColors.Teal.copy(alpha = 0.4f) else AppColors.SurfaceBorder
@@ -396,34 +322,24 @@ private fun ChatBubble(message: ChatMessage, onReplay: () -> Unit) {
             border = BorderStroke(1.dp, borderColor)
         ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Text(
-                    text = message.text,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = AppColors.TextPrimary
-                )
+                Text(message.text, style = MaterialTheme.typography.bodyLarge, color = AppColors.TextPrimary)
                 if (!message.isUser) {
                     Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!message.badge.isNullOrBlank()) {
                             Text(
-                                text = message.badge,
+                                message.badge,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = if (message.badge.contains("Gemini")) AppColors.Violet else AppColors.Teal
                             )
                         }
                         Row(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(onClick = onReplay)
-                                .padding(horizontal = 6.dp, vertical = 2.dp),
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onReplay).padding(horizontal = 6.dp, vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = "दोबारा सुनें", tint = AppColors.Sky, modifier = Modifier.size(14.dp))
+                            Icon(Icons.AutoMirrored.Rounded.VolumeUp, contentDescription = replayLabel, tint = AppColors.Sky, modifier = Modifier.size(14.dp))
                             Spacer(modifier = Modifier.width(3.dp))
-                            Text("दोबारा सुनें", style = MaterialTheme.typography.labelSmall, color = AppColors.Sky)
+                            Text(replayLabel, style = MaterialTheme.typography.labelSmall, color = AppColors.Sky)
                         }
                     }
                 }
@@ -444,10 +360,7 @@ private fun VoiceAssistantOrb(
     val pulse by infinite.animateFloat(
         initialValue = 1f,
         targetValue = if (isSpeaking || isThinking) 1.14f else 1.05f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isSpeaking) 650 else 1200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
+        animationSpec = infiniteRepeatable(animation = tween(if (isSpeaking) 650 else 1200, easing = FastOutSlowInEasing), repeatMode = RepeatMode.Reverse),
         label = "orbPulse"
     )
     val scale = if (isListening) 1.06f + rmsLevel * 0.25f else pulse
@@ -463,28 +376,14 @@ private fun VoiceAssistantOrb(
     )
 
     Box(modifier = Modifier.size(72.dp), contentAlignment = Alignment.Center) {
-        Box(
-            modifier = Modifier
-                .size(68.dp)
-                .scale(scale)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(color.copy(alpha = 0.38f), Color.Transparent)))
-        )
-        Surface(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onClick),
-            shape = CircleShape,
-            color = color,
-            shadowElevation = 6.dp
-        ) {
+        Box(modifier = Modifier.size(68.dp).scale(scale).clip(CircleShape).background(Brush.radialGradient(listOf(color.copy(alpha = 0.38f), Color.Transparent))))
+        Surface(modifier = Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onClick), shape = CircleShape, color = color, shadowElevation = 6.dp) {
             Box(contentAlignment = Alignment.Center) {
                 when {
                     isThinking -> CircularProgressIndicator(modifier = Modifier.size(24.dp), color = Color(0xFF0B0F17), strokeWidth = 2.5.dp)
-                    isSpeaking -> Icon(Icons.Rounded.Stop, contentDescription = "बोलना रोकें", tint = Color(0xFF0B0F17), modifier = Modifier.size(26.dp))
-                    isListening -> Icon(Icons.Rounded.GraphicEq, contentDescription = "सुनना रोकें", tint = Color(0xFF0B0F17), modifier = Modifier.size(26.dp))
-                    else -> Icon(Icons.Rounded.Mic, contentDescription = "बोलकर पूछें", tint = Color(0xFF0B0F17), modifier = Modifier.size(26.dp))
+                    isSpeaking -> Icon(Icons.Rounded.Stop, contentDescription = "Stop", tint = Color(0xFF0B0F17), modifier = Modifier.size(26.dp))
+                    isListening -> Icon(Icons.Rounded.GraphicEq, contentDescription = "Stop listening", tint = Color(0xFF0B0F17), modifier = Modifier.size(26.dp))
+                    else -> Icon(Icons.Rounded.Mic, contentDescription = "Speak", tint = Color(0xFF0B0F17), modifier = Modifier.size(26.dp))
                 }
             }
         }

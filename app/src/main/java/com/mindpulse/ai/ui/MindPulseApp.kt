@@ -21,12 +21,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.mindpulse.ai.speech.SpeechOwner
+import com.mindpulse.ai.ui.i18n.AppStrings
 import com.mindpulse.ai.ui.screens.AssistantScreen
 import com.mindpulse.ai.ui.screens.HistoryScreen
 import com.mindpulse.ai.ui.screens.ListenScreen
@@ -41,12 +43,15 @@ fun MindPulseApp(
     onLaunchVoiceDialog: (SpeechOwner) -> Unit,
     onShareText: () -> Unit,
     onExportPdf: () -> Unit,
+    onCopyReport: () -> Unit,
     onRefreshDiagnostics: () -> Unit
 ) {
     val state by viewModel.uiState.collectAsState()
     val context = LocalContext.current
+    val strings = remember(state.settings.appLanguage) {
+        AppStrings.forLanguage(state.settings.appLanguage)
+    }
 
-    // Automatically launch Google Voice popup if live SpeechRecognizer is unavailable on this phone
     LaunchedEffect(state.voiceDialogRequest) {
         val owner = state.voiceDialogRequest ?: return@LaunchedEffect
         viewModel.consumeVoiceDialogRequest()
@@ -62,11 +67,11 @@ fun MindPulseApp(
                 containerColor = AppColors.Surface
             ) {
                 val navItems: List<Triple<AppTab, ImageVector, String>> = listOf(
-                    Triple(AppTab.LISTEN, Icons.Rounded.Mic, AppTab.LISTEN.labelHi),
-                    Triple(AppTab.ASSISTANT, Icons.Rounded.AutoAwesome, AppTab.ASSISTANT.labelHi),
-                    Triple(AppTab.REPORT, Icons.Rounded.Psychology, AppTab.REPORT.labelHi),
-                    Triple(AppTab.HISTORY, Icons.Rounded.History, AppTab.HISTORY.labelHi),
-                    Triple(AppTab.SETTINGS, Icons.Rounded.Settings, AppTab.SETTINGS.labelHi)
+                    Triple(AppTab.LISTEN, Icons.Rounded.Mic, strings.tabListen),
+                    Triple(AppTab.ASSISTANT, Icons.Rounded.AutoAwesome, strings.tabAssistant),
+                    Triple(AppTab.REPORT, Icons.Rounded.Psychology, strings.tabReport),
+                    Triple(AppTab.HISTORY, Icons.Rounded.History, strings.tabHistory),
+                    Triple(AppTab.SETTINGS, Icons.Rounded.Settings, strings.tabSettings)
                 )
                 navItems.forEach { (tab, icon, label) ->
                     NavigationBarItem(
@@ -102,6 +107,8 @@ fun MindPulseApp(
             when (state.selectedTab) {
                 AppTab.LISTEN -> ListenScreen(
                     state = state,
+                    strings = strings,
+                    onCycleAppLanguage = viewModel::cycleAppLanguage,
                     onLanguageSelected = viewModel::selectLanguage,
                     onCaptureModeSelected = viewModel::selectCaptureMode,
                     onToggleMultiSpeaker = viewModel::toggleMultiSpeakerMode,
@@ -123,6 +130,7 @@ fun MindPulseApp(
 
                 AppTab.ASSISTANT -> AssistantScreen(
                     state = state,
+                    strings = strings,
                     onToggleVoiceOrb = {
                         if (state.isAssistantListening || state.isAssistantSpeaking) {
                             viewModel.stopCapture()
@@ -140,6 +148,7 @@ fun MindPulseApp(
 
                 AppTab.REPORT -> ReportScreen(
                     report = state.currentReport,
+                    strings = strings,
                     isAnalyzing = state.isAnalyzing,
                     errorNote = state.analysisError,
                     hasGeminiKey = state.settings.geminiApiKey.isNotBlank(),
@@ -152,11 +161,13 @@ fun MindPulseApp(
                     },
                     onShareText = onShareText,
                     onExportPdf = onExportPdf,
+                    onCopyReport = onCopyReport,
                     onGoToListen = { viewModel.selectTab(AppTab.LISTEN) }
                 )
 
                 AppTab.HISTORY -> HistoryScreen(
                     history = state.history,
+                    strings = strings,
                     onOpenReport = viewModel::openHistoryReport,
                     onDeleteItem = viewModel::deleteHistoryItem,
                     onClearAll = viewModel::clearAllHistory
@@ -164,9 +175,11 @@ fun MindPulseApp(
 
                 AppTab.SETTINGS -> SettingsScreen(
                     settings = state.settings,
+                    strings = strings,
                     isTestingKey = state.isTestingKey,
                     keyTestStatus = state.keyTestStatus,
                     diagnostics = state.diagnostics,
+                    onAppLanguageSelected = viewModel::setAppLanguage,
                     onSaveSettings = {
                         viewModel.updateSettings(it)
                         onRefreshDiagnostics()

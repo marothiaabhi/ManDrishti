@@ -1,6 +1,7 @@
 package com.mindpulse.ai.analyzer
 
 import com.mindpulse.ai.model.AnalysisEngine
+import com.mindpulse.ai.model.AppLanguage
 import com.mindpulse.ai.model.CommunicationMetrics
 import com.mindpulse.ai.model.PsychologyReport
 import com.mindpulse.ai.model.SignalScore
@@ -61,35 +62,39 @@ object GeminiPsychologyClient {
         apiKey: String,
         transcript: String,
         language: String,
+        appLanguage: AppLanguage = AppLanguage.HINDI,
+        model: String = MODEL_NAME,
         wordsPerMinute: Int? = null,
         multiSpeakerHint: Boolean = false
     ): Result<PsychologyReport> = withContext(Dispatchers.IO) {
         runCatching {
-            require(apiKey.isNotBlank()) { "Gemini API key सेट नहीं है।" }
-            require(transcript.isNotBlank()) { "विश्लेषण के लिए कोई बातचीत उपलब्ध नहीं है।" }
+            require(apiKey.isNotBlank()) { "Gemini API key is missing." }
+            require(transcript.isNotBlank()) { "No conversation text to analyze." }
 
             val paceContext = if (wordsPerMinute != null && wordsPerMinute > 0) {
-                "\nबोलने की औसत गति: लगभग $wordsPerMinute शब्द प्रति मिनट।"
+                "\nAverage speaking pace: ~$wordsPerMinute words/min."
             } else ""
 
             val speakerNote = if (multiSpeakerHint) {
-                "\nध्यान दें: इसमें एक से अधिक वक्ता हैं — कृपया speakers array में हर वक्ता का अलग विश्लेषण भी दें।"
+                "\nMultiple speakers present — populate the speakers array for each distinct speaker."
             } else ""
 
+            val langRule = "\nIMPORTANT: Write ALL output text fields strictly in ${appLanguage.aiInstructionName}."
+
             val payload = JSONObject().apply {
-                put("model", MODEL_NAME)
-                put("system_instruction", TEXT_SYSTEM_INSTRUCTION)
+                put("model", model.ifBlank { MODEL_NAME })
+                put("system_instruction", TEXT_SYSTEM_INSTRUCTION + langRule)
                 put("store", false)
                 put(
                     "input",
-                    "नीचे दी गई बातचीत का गहन भाषाई और मनोवैज्ञानिक विश्लेषण करें (भाषा कोड: $language):$paceContext$speakerNote\n\n\"\"\"\n$transcript\n\"\"\""
+                    "Analyze this conversation (speech language: $language):$paceContext$speakerNote\n\n\"\"\"\n$transcript\n\"\"\""
                 )
                 put("response_format", buildResponseFormatSchema(includeAudioFields = false))
             }
 
-            val responseJson = postJson(apiKey.trim(), payload.toString())
+            val responseJson = postJsonWithFallback(apiKey.trim(), payload, readTimeoutMs = 45_000)
             val jsonText = extractOutputText(responseJson)
-                ?: error("Gemini से वैध विश्लेषण टेक्स्ट नहीं मिला।")
+                ?: error("Gemini returned an empty analysis.")
 
             parseReport(
                 jsonText = jsonText,
@@ -106,23 +111,26 @@ object GeminiPsychologyClient {
         audioFile: File,
         mimeType: String = "audio/mp4",
         language: String,
+        appLanguage: AppLanguage = AppLanguage.HINDI,
+        model: String = MODEL_NAME,
         multiSpeakerHint: Boolean = false
     ): Result<PsychologyReport> = withContext(Dispatchers.IO) {
         runCatching {
-            require(apiKey.isNotBlank()) { "Gemini ऑडियो विश्लेषण के लिए सेटिंग्स में API Key जोड़ें।" }
+            require(apiKey.isNotBlank()) { "Add your Gemini API Key in Settings for Audio Tone AI." }
             require(audioFile.exists() && audioFile.length() > 1_000L) {
-                "रिकॉर्डिंग बहुत छोटी या खाली है — कृपया कम से कम कुछ सेकंड बोलें।"
+                "Recording is too short — please speak for at least 2–3 seconds."
             }
             require(audioFile.length() <= MAX_INLINE_AUDIO_BYTES) {
-                "ऑडियो फ़ाइल बहुत बड़ी है (अधिकतम 14 MB)।"
+                "Audio file exceeds 14 MB inline limit."
             }
 
             val base64Audio = Base64.getEncoder().encodeToString(audioFile.readBytes())
             val speakerNote = if (multiSpeakerHint) {
-                "बातचीत में 2 या अधिक वक्ता हो सकते हैं — हर आवाज़ को वक्ता A, वक्ता B आदि के रूप में अलग-अलग पहचानें और speakers array में उनका विश्लेषण दें।"
+                "There may be 2+ speakers — label each distinct voice (Speaker A, Speaker B, etc.) and populate the speakers array."
             } else {
-                "यदि 1 से अधिक आवाज़ सुनाई दे तो अलग-अलग वक्ता के रूप में पहचानें; वरना एक मुख्य वक्ता का विश्लेषण दें।"
+                "Separate speakers if more than one voice is audible; otherwise analyze the main speaker."
             }
+            val langRule = "\nIMPORTANT: Write ALL analysis text fields strictly in ${appLanguage.aiInstructionName} (keep transcript in original spoken language)."
 
             val inputArray = JSONArray().apply {
                 put(JSONObject().apply {
@@ -134,26 +142,26 @@ object GeminiPsychologyClient {
                     put("type", "text")
                     put(
                         "text",
-                        "इस ऑडियो का पूरा ट्रांसक्रिप्ट, आवाज़/स्वर भावनात्मक विश्लेषण (pitch, energy, pauses, tension), और गहन मनोविज्ञान विश्लेषण करें। भाषा कोड संकेत: $language। $speakerNote"
+                        "Transcribe this audio and provide full vocal emotion (pitch, energy, pauses, tension) and psychological analysis. Speech language hint: $language. $speakerNote"
                     )
                 })
             }
 
             val payload = JSONObject().apply {
-                put("model", MODEL_NAME)
-                put("system_instruction", AUDIO_SYSTEM_INSTRUCTION)
+                put("model", model.ifBlank { MODEL_NAME })
+                put("system_instruction", AUDIO_SYSTEM_INSTRUCTION + langRule)
                 put("store", false)
                 put("input", inputArray)
                 put("response_format", buildResponseFormatSchema(includeAudioFields = true))
             }
 
-            val responseJson = postJson(apiKey.trim(), payload.toString(), readTimeoutMs = 90_000)
+            val responseJson = postJsonWithFallback(apiKey.trim(), payload, readTimeoutMs = 90_000)
             val jsonText = extractOutputText(responseJson)
-                ?: error("Gemini ऑडियो विश्लेषण से उत्तर नहीं मिला।")
+                ?: error("Gemini audio analysis returned an empty response.")
 
             parseReport(
                 jsonText = jsonText,
-                fallbackTranscript = "(ऑडियो रिकॉर्डिंग विश्लेषण)",
+                fallbackTranscript = "(Audio recording analysis)",
                 language = language,
                 engine = AnalysisEngine.GEMINI_AUDIO,
                 wordsPerMinute = null
@@ -161,20 +169,44 @@ object GeminiPsychologyClient {
         }
     }
 
-    suspend fun verifyApiKey(apiKey: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun verifyApiKey(apiKey: String, model: String = MODEL_NAME): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
-            require(apiKey.isNotBlank()) { "कृपया पहले API key दर्ज करें।" }
+            require(apiKey.isNotBlank()) { "Please enter your API key first." }
+            val chosen = model.ifBlank { MODEL_NAME }
             val payload = JSONObject().apply {
-                put("model", MODEL_NAME)
+                put("model", chosen)
                 put("store", false)
                 put("input", "Reply with only the single word: OK")
             }
-            val responseJson = postJson(apiKey.trim(), payload.toString())
+            val responseJson = postJsonWithFallback(apiKey.trim(), payload, readTimeoutMs = 25_000)
             val text = extractOutputText(responseJson).orEmpty().trim()
-            if (text.isBlank()) error("खाली उत्तर मिला।")
-            "कनेक्शन सफल ($MODEL_NAME)"
+            if (text.isBlank()) error("Received empty response.")
+            val usedModel = responseJson.optString("model").ifBlank { chosen }
+            "Connected ($usedModel)"
         }
     }
+
+    private fun postJsonWithFallback(apiKey: String, payload: JSONObject, readTimeoutMs: Int): JSONObject {
+        return try {
+            postJson(apiKey, payload.toString(), readTimeoutMs)
+        } catch (err: Exception) {
+            val msg = err.message.orEmpty()
+            val primary = payload.optString("model")
+            val shouldFallback = primary != FALLBACK_MODEL && (
+                msg.contains("404") ||
+                    msg.contains("not found", ignoreCase = true) ||
+                    msg.contains("not supported", ignoreCase = true)
+                )
+            if (shouldFallback) {
+                val retry = JSONObject(payload.toString()).put("model", FALLBACK_MODEL)
+                postJson(apiKey, retry.toString(), readTimeoutMs)
+            } else {
+                throw err
+            }
+        }
+    }
+
+    private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
 
     private fun postJson(apiKey: String, body: String, readTimeoutMs: Int = 45_000): JSONObject {
         val url = URL(ENDPOINT)

@@ -14,6 +14,18 @@ enum class SpeechLanguage(val bcp47: String, val label: String) {
     ENGLISH("en-US", "English")
 }
 
+enum class AppLanguage(val code: String, val displayLabel: String, val shortBadge: String, val aiInstructionName: String) {
+    HINDI("hi", "हिंदी (Hindi)", "हिं", "natural Devanagari Hindi"),
+    HINGLISH("hinglish", "Hinglish (Roman)", "Hin", "natural Hinglish written in English/Roman letters (like 'Yeh banda kya chahta hai')"),
+    ENGLISH("en", "English", "EN", "clear, natural English");
+
+    fun toSpeechLanguage(): SpeechLanguage = when (this) {
+        HINDI -> SpeechLanguage.HINDI
+        HINGLISH -> SpeechLanguage.HINGLISH
+        ENGLISH -> SpeechLanguage.ENGLISH
+    }
+}
+
 enum class CaptureMode(val labelHi: String) {
     LIVE_TEXT("लाइव सुनें"),
     AUDIO_TONE("ऑडियो टोन AI")
@@ -97,7 +109,9 @@ data class SampleConversation(
 
 data class AppSettings(
     val geminiApiKey: String = "",
+    val geminiModel: String = "gemini-helium",
     val autoAnalyzeWithGemini: Boolean = false,
+    val appLanguage: AppLanguage = AppLanguage.HINDI,
     val defaultLanguage: SpeechLanguage = SpeechLanguage.HINDI,
     val showConsentBanner: Boolean = true
 )

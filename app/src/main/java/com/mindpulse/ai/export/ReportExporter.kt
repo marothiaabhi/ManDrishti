@@ -1,7 +1,10 @@
 package com.mindpulse.ai.export
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -117,6 +120,12 @@ object ReportExporter {
         val chooser = Intent.createChooser(sendIntent, "रिपोर्ट शेयर करें (WhatsApp / अन्य)")
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         context.startActivity(chooser)
+    }
+
+    fun copyReportToClipboard(context: Context, report: PsychologyReport, toastMessage: String) {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("MindPulse AI Report", buildShareText(report)))
+        Toast.makeText(context, toastMessage, Toast.LENGTH_SHORT).show()
     }
 
     fun exportAndSharePdf(context: Context, report: PsychologyReport): Result<File> = runCatching {

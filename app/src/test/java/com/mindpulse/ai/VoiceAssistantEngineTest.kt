@@ -51,4 +51,16 @@ class VoiceAssistantEngineTest {
         val tipReply = VoiceAssistantEngine.answerOffline("मैं क्या जवाब दूँ?", report)
         assertTrue(tipReply.text.contains("सुझाव"))
     }
+
+    @Test
+    fun englishAndHinglishOfflineRepliesWork() {
+        val sample = SampleConversations.items.first { it.id == "business_deal" }
+        val report = OnDevicePsychologyAnalyzer.analyze(sample.transcript, sample.language.bcp47)
+
+        val enGreeting = VoiceAssistantEngine.answerOffline("hello", report, com.mindpulse.ai.model.AppLanguage.ENGLISH)
+        assertTrue(enGreeting.text.contains("I'm MindPulse AI"))
+
+        val hinWants = VoiceAssistantEngine.answerOffline("what does he want", report, com.mindpulse.ai.model.AppLanguage.HINGLISH)
+        assertTrue(hinWants.text.contains("karna chahta hai"))
+    }
 }

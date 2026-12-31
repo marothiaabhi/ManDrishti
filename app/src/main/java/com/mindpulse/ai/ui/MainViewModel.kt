@@ -12,7 +12,9 @@ import com.mindpulse.ai.analyzer.OnDevicePsychologyAnalyzer
 import com.mindpulse.ai.analyzer.VoiceAssistantEngine
 import com.mindpulse.ai.data.SessionRepository
 import com.mindpulse.ai.export.ReportExporter
+import com.mindpulse.ai.model.AppLanguage
 import com.mindpulse.ai.model.AppSettings
+import com.mindpulse.ai.ui.i18n.AppStrings
 import com.mindpulse.ai.model.CaptureMode
 import com.mindpulse.ai.model.ChatMessage
 import com.mindpulse.ai.model.PsychologyReport
@@ -188,6 +190,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         refreshDiagnostics(context)
     }
 
+    fun setAppLanguage(language: AppLanguage) {
+        val current = _uiState.value.settings
+        val updated = current.copy(
+            appLanguage = language,
+            defaultLanguage = language.toSpeechLanguage()
+        )
+        repository.saveSettings(updated)
+        val strings = AppStrings.forLanguage(language)
+        speechController.updateLanguage(language.toSpeechLanguage())
+        _uiState.update { state ->
+            state.copy(
+                settings = updated,
+                selectedLanguage = language.toSpeechLanguage(),
+                statusMessage = if (state.captureMode == CaptureMode.AUDIO_TONE) {
+                    strings.statusIdleAudio
+                } else {
+                    strings.statusIdleListen
+                }
+            )
+        }
+    }
+
+    fun cycleAppLanguage() {
+        val order = AppLanguage.entries
+        val next = order[(order.indexOf(_uiState.value.settings.appLanguage) + 1) % order.size]
+        setAppLanguage(next)
+    }
+
+    private fun strings(): AppStrings = AppStrings.forLanguage(_uiState.value.settings.appLanguage)
+
     fun selectTab(tab: AppTab) {
         if (tab == AppTab.ASSISTANT) {
             speaker.ensureInitialized()
@@ -344,26 +376,29 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
 
+        val appLang = state.settings.appLanguage
         if (state.settings.geminiApiKey.isNotBlank()) {
             viewModelScope.launch {
                 val result = VoiceAssistantEngine.askGemini(
                     apiKey = state.settings.geminiApiKey,
                     question = cleanQ,
                     latestReport = state.currentReport,
-                    previousInteractionId = lastInteractionId
+                    previousInteractionId = lastInteractionId,
+                    appLanguage = appLang,
+                    model = state.settings.geminiModel
                 )
                 result.onSuccess { reply ->
                     lastInteractionId = reply.interactionId ?: lastInteractionId
                     deliverAssistantReply(reply.text, badge = "Gemini AI")
                 }.onFailure { err ->
-                    val offline = VoiceAssistantEngine.answerOffline(cleanQ, state.currentReport)
-                    val msg = "${offline.text} (ऑनलाइन AI अभी उपलब्ध नहीं: ${err.localizedMessage ?: "नेटवर्क त्रुटि"})"
-                    deliverAssistantReply(msg, badge = "ऑफ़लाइन फॉलबैक")
+                    val offline = VoiceAssistantEngine.answerOffline(cleanQ, state.currentReport, appLanguage = appLang)
+                    val msg = "${offline.text} (${err.localizedMessage ?: "Network error"})"
+                    deliverAssistantReply(msg, badge = strings().engineBadge(com.mindpulse.ai.model.AnalysisEngine.ON_DEVICE))
                 }
             }
         } else {
-            val offline = VoiceAssistantEngine.answerOffline(cleanQ, state.currentReport)
-            deliverAssistantReply(offline.text, badge = "ऑफ़लाइन")
+            val offline = VoiceAssistantEngine.answerOffline(cleanQ, state.currentReport, appLanguage = appLang)
+            deliverAssistantReply(offline.text, badge = strings().engineBadge(com.mindpulse.ai.model.AnalysisEngine.ON_DEVICE))
         }
     }
 
@@ -458,6 +493,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 audioFile = clip.file,
                 mimeType = clip.mimeType,
                 language = state.selectedLanguage.bcp47,
+                appLanguage = state.settings.appLanguage,
+                model = state.settings.geminiModel,
                 multiSpeakerHint = state.multiSpeakerMode
             )
             runCatching { clip.file.delete() }
@@ -528,7 +565,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }.trim()
 
         if (fullText.isBlank()) {
-            _uiState.update { it.copy(analysisError = "कृपया पहले कुछ बोलें, उदाहरण चुनें, या टेक्स्ट लिखें।") }
+            _uiState.update { it.copy(analysisError = strings().statusNoTextError) }
             return
         }
 
@@ -545,6 +582,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     apiKey = state.settings.geminiApiKey,
                     transcript = fullText,
                     language = state.selectedLanguage.bcp47,
+                    appLanguage = state.settings.appLanguage,
+                    model = state.settings.geminiModel,
                     wordsPerMinute = wpm,
                     multiSpeakerHint = state.multiSpeakerMode
                 )
@@ -561,7 +600,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     saveAndShowReport(
                         report = fallback,
                         navigateToReport = navigateToReport,
-                        errorNote = "Gemini उपलब्ध नहीं (${err.localizedMessage ?: "त्रुटि"}) — ऑफ़लाइन विश्लेषण दिखाया गया।"
+                        errorNote = "Gemini unavailable (${err.localizedMessage ?: "error"}) — offline report shown."
                     )
                 }
             }
@@ -576,9 +615,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 report = report,
                 navigateToReport = navigateToReport,
                 errorNote = if (preferGemini && state.settings.geminiApiKey.isBlank()) {
-                    "Gemini AI के लिए सेटिंग्स में API Key जोड़ें — अभी ऑफ़लाइन विश्लेषण दिखाया गया।"
+                    strings().statusNeedKeyOfflineFallback
                 } else null
             )
+        }
+    }
+
+    fun copyCurrentReport(activity: Activity) {
+        val report = _uiState.value.currentReport ?: return
+        runCatching {
+            ReportExporter.copyReportToClipboard(activity, report, strings().copiedToast)
+        }.onFailure {
+            Toast.makeText(activity, "${it.localizedMessage}", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -587,14 +635,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         runCatching {
             ReportExporter.shareText(activity, report)
         }.onFailure {
-            Toast.makeText(activity, "शेयर करने में त्रुटि: ${it.localizedMessage}", Toast.LENGTH_SHORT).show()
+            Toast.makeText(activity, "${it.localizedMessage}", Toast.LENGTH_SHORT).show()
         }
     }
 
     fun exportCurrentReportPdf(activity: Activity) {
         val report = _uiState.value.currentReport ?: return
         ReportExporter.exportAndSharePdf(activity, report).onFailure {
-            Toast.makeText(activity, "PDF बनाने में त्रुटि: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
+            Toast.makeText(activity, "PDF error: ${it.localizedMessage}", Toast.LENGTH_LONG).show()
         }
     }
 
@@ -658,8 +706,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun testGeminiKey(apiKey: String) {
         _uiState.update { it.copy(isTestingKey = true, keyTestStatus = null) }
+        val model = _uiState.value.settings.geminiModel
         viewModelScope.launch {
-            val result = GeminiPsychologyClient.verifyApiKey(apiKey)
+            val result = GeminiPsychologyClient.verifyApiKey(apiKey, model)
             result.onSuccess { msg ->
                 _uiState.update { it.copy(isTestingKey = false, keyTestStatus = "✓ $msg") }
             }.onFailure { err ->

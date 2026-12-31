@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
                     onLaunchVoiceDialog = ::launchGoogleVoiceDialog,
                     onShareText = { viewModel.shareCurrentReportText(this) },
                     onExportPdf = { viewModel.exportCurrentReportPdf(this) },
+                    onCopyReport = { viewModel.copyCurrentReport(this) },
                     onRefreshDiagnostics = { viewModel.refreshDiagnostics(this) }
                 )
             }

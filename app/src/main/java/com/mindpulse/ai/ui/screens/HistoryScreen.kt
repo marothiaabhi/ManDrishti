@@ -55,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mindpulse.ai.model.AnalysisEngine
 import com.mindpulse.ai.model.PsychologyReport
+import com.mindpulse.ai.ui.i18n.AppStrings
 import com.mindpulse.ai.ui.theme.AppColors
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -63,6 +64,7 @@ import java.util.Locale
 @Composable
 fun HistoryScreen(
     history: List<PsychologyReport>,
+    strings: AppStrings,
     onOpenReport: (PsychologyReport) -> Unit,
     onDeleteItem: (String) -> Unit,
     onClearAll: () -> Unit
@@ -83,42 +85,32 @@ fun HistoryScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
-                Text("विश्लेषण इतिहास", style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
-                Text("केवल आपके फ़ोन में निजी रूप से सहेजा गया (${history.size} रिपोर्ट)", style = MaterialTheme.typography.labelMedium, color = AppColors.TextSecondary)
+                Text(strings.historyTitle, style = MaterialTheme.typography.headlineMedium, color = AppColors.TextPrimary)
+                Text("${strings.historySubtitlePrefix} (${history.size})", style = MaterialTheme.typography.labelMedium, color = AppColors.TextSecondary)
             }
             if (history.isNotEmpty()) {
                 IconButton(onClick = { confirmClearAll = true }) {
-                    Icon(Icons.Rounded.DeleteSweep, contentDescription = "सारा इतिहास हटाएँ", tint = AppColors.Coral)
+                    Icon(Icons.Rounded.DeleteSweep, contentDescription = strings.clearAllDialogTitle, tint = AppColors.Coral)
                 }
             }
         }
 
         if (history.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
-
-            // Search bar
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text("खोजें (मानसिकता, शब्द, टोन)…", color = AppColors.TextMuted) },
+                placeholder = { Text(strings.searchPlaceholder, color = AppColors.TextMuted) },
                 leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null, tint = AppColors.TextMuted) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "हटाएँ", tint = AppColors.TextMuted)
+                            Icon(Icons.Rounded.Close, contentDescription = strings.clearBtn, tint = AppColors.TextMuted)
                         }
                     }
                 },
@@ -135,24 +127,20 @@ fun HistoryScreen(
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            // Engine Filter Chips
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     FilterChip(
                         selected = selectedEngineFilter == null,
                         onClick = { selectedEngineFilter = null },
-                        label = { Text("सभी") },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = AppColors.TealSoft,
-                            selectedLabelColor = AppColors.Teal
-                        )
+                        label = { Text(strings.filterAll) },
+                        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = AppColors.TealSoft, selectedLabelColor = AppColors.Teal)
                     )
                 }
                 items(AnalysisEngine.entries) { engine ->
                     FilterChip(
                         selected = selectedEngineFilter == engine,
                         onClick = { selectedEngineFilter = if (selectedEngineFilter == engine) null else engine },
-                        label = { Text(engine.badgeText) },
+                        label = { Text(strings.engineBadge(engine)) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = if (engine == AnalysisEngine.ON_DEVICE) AppColors.TealSoft else AppColors.VioletSoft,
                             selectedLabelColor = if (engine == AnalysisEngine.ON_DEVICE) AppColors.Teal else AppColors.Violet
@@ -169,29 +157,18 @@ fun HistoryScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Rounded.History, contentDescription = null, tint = AppColors.TextMuted, modifier = Modifier.size(56.dp))
                     Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        if (history.isEmpty()) "अभी कोई सेव की गई बातचीत नहीं है" else "खोज के अनुसार कोई रिपोर्ट नहीं मिली",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = AppColors.TextSecondary
-                    )
+                    Text(if (history.isEmpty()) strings.emptyHistory else strings.noSearchMatches, style = MaterialTheme.typography.titleMedium, color = AppColors.TextSecondary)
                 }
             }
         } else {
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                contentPadding = PaddingValues(bottom = 20.dp)
-            ) {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 20.dp)) {
                 if (filteredHistory.size >= 2) {
                     item {
-                        EmotionalTrendCard(reports = filteredHistory.take(10).reversed())
+                        EmotionalTrendCard(reports = filteredHistory.take(10).reversed(), strings = strings)
                     }
                 }
                 items(filteredHistory, key = { it.id }) { report ->
-                    HistoryCard(
-                        report = report,
-                        onClick = { onOpenReport(report) },
-                        onDelete = { onDeleteItem(report.id) }
-                    )
+                    HistoryCard(report = report, strings = strings, onClick = { onOpenReport(report) }, onDelete = { onDeleteItem(report.id) })
                 }
             }
         }
@@ -201,16 +178,16 @@ fun HistoryScreen(
         AlertDialog(
             onDismissRequest = { confirmClearAll = false },
             containerColor = AppColors.SurfaceElevated,
-            title = { Text("सारा इतिहास हटाएँ?", color = AppColors.TextPrimary) },
-            text = { Text("क्या आप सभी सहेजी गई मनोविज्ञान रिपोर्ट्स को स्थायी रूप से हटाना चाहते हैं?", color = AppColors.TextSecondary) },
+            title = { Text(strings.clearAllDialogTitle, color = AppColors.TextPrimary) },
+            text = { Text(strings.clearAllDialogBody, color = AppColors.TextSecondary) },
             confirmButton = {
                 TextButton(onClick = { confirmClearAll = false; onClearAll() }) {
-                    Text("हाँ, हटाएँ", color = AppColors.Coral)
+                    Text(strings.confirmDelete, color = AppColors.Coral)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmClearAll = false }) {
-                    Text("रद्द करें", color = AppColors.TextSecondary)
+                    Text(strings.cancel, color = AppColors.TextSecondary)
                 }
             }
         )
@@ -218,11 +195,9 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun EmotionalTrendCard(reports: List<PsychologyReport>) {
+private fun EmotionalTrendCard(reports: List<PsychologyReport>, strings: AppStrings) {
     fun scoreFor(report: PsychologyReport, key: String): Float {
-        return (report.emotionalSignals.firstOrNull {
-            it.labelEn.contains(key, ignoreCase = true)
-        }?.score ?: 0).coerceIn(0, 100).toFloat()
+        return (report.emotionalSignals.firstOrNull { it.labelEn.contains(key, ignoreCase = true) }?.score ?: 0).coerceIn(0, 100).toFloat()
     }
 
     val confidence = reports.map { scoreFor(it, "Confidence") }
@@ -230,32 +205,19 @@ private fun EmotionalTrendCard(reports: List<PsychologyReport>) {
     val positivity = reports.map { scoreFor(it, "Positive") }
     val frustration = reports.map { scoreFor(it, "Frustration") }
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = AppColors.Surface,
-        border = BorderStroke(1.dp, AppColors.SurfaceBorder)
-    ) {
+    Surface(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = AppColors.Surface, border = BorderStroke(1.dp, AppColors.SurfaceBorder)) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Text(
-                text = "भावनात्मक ट्रेंड ग्राफ़ (पिछली ${reports.size} बातचीत)",
-                style = MaterialTheme.typography.titleMedium,
-                color = AppColors.TextPrimary
-            )
+            Text("${strings.trendHeading} (${reports.size})", style = MaterialTheme.typography.titleMedium, color = AppColors.TextPrimary)
             Spacer(modifier = Modifier.height(6.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                LegendDot("विश्वास", AppColors.Teal)
-                LegendDot("सकारात्मकता", AppColors.Violet)
-                LegendDot("तनाव", AppColors.Amber)
-                LegendDot("नाराज़गी", AppColors.Coral)
+                LegendDot(strings.legendConfidence, AppColors.Teal)
+                LegendDot(strings.legendPositivity, AppColors.Violet)
+                LegendDot(strings.legendAnxiety, AppColors.Amber)
+                LegendDot(strings.legendFrustration, AppColors.Coral)
             }
             Spacer(modifier = Modifier.height(10.dp))
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(120.dp)
-            ) {
+            Canvas(modifier = Modifier.fillMaxWidth().height(120.dp)) {
                 val w = size.width
                 val h = size.height
                 val padX = 12f
@@ -263,15 +225,9 @@ private fun EmotionalTrendCard(reports: List<PsychologyReport>) {
                 val usableW = (w - padX * 2).coerceAtLeast(1f)
                 val usableH = (h - padY * 2).coerceAtLeast(1f)
 
-                // Grid lines at 0, 50, 100
                 listOf(0f, 0.5f, 1f).forEach { frac ->
                     val y = padY + usableH * frac
-                    drawLine(
-                        color = AppColors.SurfaceBorder,
-                        start = Offset(padX, y),
-                        end = Offset(w - padX, y),
-                        strokeWidth = 1.5f
-                    )
+                    drawLine(color = AppColors.SurfaceBorder, start = Offset(padX, y), end = Offset(w - padX, y), strokeWidth = 1.5f)
                 }
 
                 fun drawSeries(values: List<Float>, color: Color) {
@@ -305,37 +261,19 @@ private fun LegendDot(label: String, color: Color) {
 }
 
 @Composable
-private fun HistoryCard(
-    report: PsychologyReport,
-    onClick: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val dateFormat = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale("hi", "IN")) }
+private fun HistoryCard(report: PsychologyReport, strings: AppStrings, onClick: () -> Unit, onDelete: () -> Unit) {
+    val dateFormat = remember { SimpleDateFormat("dd MMM, hh:mm a", Locale.US) }
     val dateStr = remember(report.timestampMs) { dateFormat.format(Date(report.timestampMs)) }
     val isAi = report.engine != AnalysisEngine.ON_DEVICE
 
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        color = AppColors.Surface,
-        border = BorderStroke(1.dp, AppColors.SurfaceBorder)
-    ) {
+    Surface(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(16.dp), color = AppColors.Surface, border = BorderStroke(1.dp, AppColors.SurfaceBorder)) {
         Column(modifier = Modifier.padding(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
                     Surface(shape = RoundedCornerShape(8.dp), color = if (isAi) AppColors.VioletSoft else AppColors.TealSoft) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(
-                                imageVector = when (report.engine) {
+                                when (report.engine) {
                                     AnalysisEngine.GEMINI_AUDIO -> Icons.Rounded.GraphicEq
                                     AnalysisEngine.GEMINI_AI -> Icons.Rounded.AutoAwesome
                                     AnalysisEngine.ON_DEVICE -> Icons.Rounded.Psychology
@@ -345,7 +283,7 @@ private fun HistoryCard(
                                 modifier = Modifier.size(13.dp)
                             )
                             Spacer(modifier = Modifier.width(4.dp))
-                            Text(report.engine.badgeText, style = MaterialTheme.typography.labelSmall, color = if (isAi) AppColors.Violet else AppColors.Teal)
+                            Text(strings.engineBadge(report.engine), style = MaterialTheme.typography.labelSmall, color = if (isAi) AppColors.Violet else AppColors.Teal)
                         }
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -353,7 +291,7 @@ private fun HistoryCard(
                 }
 
                 IconButton(onClick = onDelete, modifier = Modifier.size(30.dp)) {
-                    Icon(Icons.Rounded.Delete, contentDescription = "हटाएँ", tint = AppColors.TextMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = AppColors.TextMuted, modifier = Modifier.size(18.dp))
                 }
             }
 
@@ -362,7 +300,7 @@ private fun HistoryCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(report.transcript, style = MaterialTheme.typography.bodyMedium, color = AppColors.TextSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Spacer(modifier = Modifier.height(6.dp))
-            Text("टोन: ${report.communication.primaryTone}", style = MaterialTheme.typography.labelSmall, color = AppColors.Sky)
+            Text("${strings.tonePrefix} ${report.communication.primaryTone}", style = MaterialTheme.typography.labelSmall, color = AppColors.Sky)
         }
     }
 }

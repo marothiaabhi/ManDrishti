@@ -198,9 +198,21 @@ class ContinuousSpeechController(
                 }
                 SpeechRecognizer.ERROR_NETWORK,
                 SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> {
-                    onStateChanged(owner, true, "नेटवर्क धीमा है, दोबारा सुनने का प्रयास…")
+                    onStateChanged(owner, true, "नेटवर्क धीमा है, दोबारा प्रयास… / Slow network, retrying…")
                     scheduleRestart(1200L, token)
                 }
+                12, 13 -> { // ERROR_LANGUAGE_NOT_SUPPORTED / ERROR_LANGUAGE_UNAVAILABLE
+                    if (activeLanguage != SpeechLanguage.HINGLISH) {
+                        activeLanguage = SpeechLanguage.HINGLISH
+                        onStateChanged(owner, true, "Language pack missing — switching to en-IN…")
+                        scheduleRestart(400L, token)
+                    } else {
+                        shouldKeepListening = false
+                        onStateChanged(owner, false, "Speech language unavailable — opening Voice Popup")
+                        onUnavailableFallback(owner, "Speech language error $error")
+                    }
+                }
+                10, 11, // ERROR_TOO_MANY_REQUESTS / ERROR_SERVER_DISCONNECTED
                 SpeechRecognizer.ERROR_CLIENT,
                 SpeechRecognizer.ERROR_SERVER,
                 SpeechRecognizer.ERROR_AUDIO -> {
@@ -209,14 +221,14 @@ class ContinuousSpeechController(
                         shouldKeepListening = false
                         runCatching { recognizer?.destroy() }
                         recognizer = null
-                        onStateChanged(owner, false, "लाइव माइक में रुकावट — वॉइस पॉपअप खुल रहा है")
+                        onStateChanged(owner, false, "Live mic paused — opening Voice Popup")
                         onUnavailableFallback(owner, "Speech error $error")
                     } else {
-                        scheduleRestart(600L, token)
+                        scheduleRestart(750L, token)
                     }
                 }
                 else -> {
-                    scheduleRestart(600L, token)
+                    scheduleRestart(700L, token)
                 }
             }
         }
