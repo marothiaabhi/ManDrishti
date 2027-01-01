@@ -1,0 +1,25 @@
+name: Bug Report
+description: Report a bug in MindPulse AI (ManDrishti)
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Problem Description
+      description: Describe what happened. Never upload private recordings or API keys.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device & Android Version
+      placeholder: "e.g., Realme / Android 15 (API 35)"
+    validations:
+      required: true
