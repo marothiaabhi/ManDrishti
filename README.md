@@ -1,6 +1,7 @@
 # MindPulse AI — Android Speech & Voice Psychology Analyzer
 
 [![Build MindPulse AI APK](https://github.com/marothiaabhi/ManDrishti/actions/workflows/android-apk.yml/badge.svg)](https://github.com/marothiaabhi/ManDrishti/actions/workflows/android-apk.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
 **MindPulse AI** एक आधुनिक Android (Jetpack Compose + Material 3) ऐप है जो किसी व्यक्ति की लाइव आवाज़, सीधी ऑडियो रिकॉर्डिंग, या पेस्ट किए गए टेक्स्ट/चैट को समझकर भाषाई व ध्वनि संकेतों के आधार पर विश्लेषण करता है:
 
@@ -74,3 +75,7 @@ gradle assembleDebug
 सुझाव, बग रिपोर्ट और सुधार के लिए Pull Request का स्वागत है! कृपया [CONTRIBUTING.md](CONTRIBUTING.md) देखें। `main` ब्रांच पर सभी बदलाव मेंटेनर के रिव्यू और अनुमति के बाद ही मर्ज किए जाते हैं।
 
 सुरक्षा या गोपनीयता से जुड़े मुद्दों की ज़िम्मेदारी से रिपोर्ट करने के लिए [SECURITY.md](SECURITY.md) पढ़ें।
+
+## लाइसेंस (License)
+
+यह प्रोजेक्ट [MIT License](LICENSE) के तहत जारी किया गया है।
